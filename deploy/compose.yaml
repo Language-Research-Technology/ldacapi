@@ -215,7 +215,7 @@ services:
 
   opensearch:
     <<: *hardening
-    image: opensearchproject/opensearch:3.9.0
+    image: opensearchproject/opensearch:3.10.1
     environment:
       discovery.type: single-node
       # No ports are published, so only the stack's containers can reach it
