@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -45,5 +45,19 @@ describe('openOrCreateRepository', () => {
 
   it('passes on any other failure', async () => {
     await expect(openOrCreateRepository(await corrupt('corrupt-create'))).rejects.toThrow(/^E080/);
+  });
+
+  // Changing where an id lands orphans every object already stored under it
+  it.each([
+    ['arcp://name,corpus', 'arcp_name_corpus/__object__'],
+    ['arcp://name,corpus/item-1', 'arcp_name_corpus/item-1/__object__'],
+    ['https://Example.org/a/B', 'https_example.org/a/B/__object__'],
+  ])('stores %s at %s', async (id, objectRoot) => {
+    const root = join(dir, 'layout');
+    const repository = await openOrCreateRepository(root);
+
+    await repository.createOrUpdate(id, { message: 'Test', user: { name: 'Test' } }, (draft) => draft.write('ro-crate-metadata.json', '{}'));
+
+    await expect(readFile(join(root, objectRoot, 'inventory.json'), 'utf-8')).resolves.toContain(`"id": "${id}"`);
   });
 });
