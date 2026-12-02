@@ -717,7 +717,6 @@ describe('derivation', () => {
         memberOf: ROOT,
         license: CC_BY,
         datePublished: '2001',
-        dateCreated: [],
         temporalCoverage: [],
         location: { lat: -27.47, lng: 153.02 },
       });
@@ -768,10 +767,16 @@ describe('derivation', () => {
     });
 
     it('leaves out dates it can’t store', async () => {
-      const { document } = await fileIn(textFile({ datePublished: 'circa 1900', dateCreated: ['1901-02-03', 'unknown'], temporalCoverage: '1900/1910' }));
+      const { document } = await fileIn(textFile({ datePublished: 'circa 1900', dateCreated: ['unknown', '1901-02-03'], temporalCoverage: '1900/1910' }));
 
       expect(document).not.toHaveProperty('datePublished');
-      expect([document.dateCreated, document.temporalCoverage]).toEqual([['1901-02-03'], ['1900']]);
+      expect([document.dateCreated, document.temporalCoverage]).toEqual(['1901-02-03', ['1900']]);
+    });
+
+    it('takes the first date published and the earliest date created, as results sort on them', async () => {
+      const { document } = await fileIn(textFile({ datePublished: ['1890', '1880'], dateCreated: ['1950', '1901-02-03', '1900'] }));
+
+      expect([document.datePublished, document.dateCreated]).toEqual(['1890', '1900']);
     });
   });
 

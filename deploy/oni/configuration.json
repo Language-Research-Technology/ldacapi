@@ -73,16 +73,16 @@
           "label": "Relevance"
         },
         {
-          "value": "id",
-          "label": "Collections"
-        },
-        {
           "value": "name",
           "label": "Title"
         },
         {
-          "value": "created_at",
-          "label": "Created"
+          "value": "datePublished",
+          "label": "Date Published"
+        },
+        {
+          "value": "dateCreated",
+          "label": "Date Created"
         }
       ],
       "default": {

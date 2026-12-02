@@ -18,27 +18,26 @@ const fields = {
   memberOf: { type: 'keyword', label: 'Member Of', facet: true },
   license: { type: 'keyword', label: 'License', facet: true },
   datePublished: { type: 'date', label: 'Date Published', filter: true, sort: true },
-  dateCreated: { type: 'date', label: 'Date Created', filter: true },
+  dateCreated: { type: 'date', label: 'Date Created', filter: true, sort: true },
   temporalCoverage: { type: 'date', label: 'Temporal Coverage', filter: true },
   location: { type: 'geo' },
 } as const satisfies FieldDeclarations;
 
 export type Document = SearchDocument<typeof fields>;
 
-export const createSearchBackend = (client: Client) => OpenSearchBackend({ client, fields, indexName: config.search.entityIndex });
+export const createSearchBackend = (client: Client) =>
+  OpenSearchBackend({
+    client,
+    fields,
+    indexName: config.search.entityIndex,
+    indexSettings: { auto_expand_replicas: '0-1', max_result_window: 100000 },
+    facetSize: { default: 20, max: 1000 },
+  });
 
 export type SearchBackend = ReturnType<typeof createSearchBackend>;
 
-/** Creates the search index if it is missing, as each worker does on starting. arocapi creates it with its mapping only, so a template supplies our settings */
-export async function prepareSearchIndex(client: Client, search: SearchBackend) {
-  const name = config.search.entityIndex;
-  await client.indices.putIndexTemplate({
-    name,
-    body: {
-      index_patterns: [name],
-      template: { settings: { index: { auto_expand_replicas: '0-1', max_result_window: 100000 } } },
-    },
-  });
+/** Creates the search index if it is missing, as each worker does on starting */
+export async function prepareSearchIndex(search: SearchBackend) {
   try {
     await search.createIndex();
   } catch (error) {

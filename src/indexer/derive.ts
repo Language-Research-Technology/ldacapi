@@ -419,6 +419,7 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
     const entityType: string = crate.getContextDefinition(type) || PROFILES[type];
     const name = entity.name?.join('; ') || id;
     const [datePublished] = dates(entity, 'datePublished');
+    const [dateCreated] = dates(entity, 'dateCreated').sort();
     const point = location(entity);
     const language = labels(entity, 'inLanguage');
     const communicationMode = labels(entity, 'ldac:communicationMode');
@@ -470,7 +471,7 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
         ...(memberOf && { memberOf }),
         license: contentLicenseId,
         ...(datePublished && { datePublished }),
-        dateCreated: dates(entity, 'dateCreated'),
+        ...(dateCreated && { dateCreated }),
         temporalCoverage: dates(entity, 'temporalCoverage'),
         ...(point && { location: point }),
       },

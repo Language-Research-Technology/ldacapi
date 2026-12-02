@@ -295,6 +295,8 @@ worker `NODE_OPTIONS=--max-old-space-size=<MB>`.
   index and index every crate again (see [Running it](#running-it)).
 - Only the first 1,000,000 bytes of a `text/*` file are searchable; a file cut
   short is logged.
+- Only an entity's earliest `dateCreated` is indexed, so a date filter or sort
+  on it matches that date alone.
 - A changed parent crate leaves the crates under it stale (their
   `rootCollection`, and what they add to the aggregates of the collections
   above them) until they are reindexed.
