@@ -65,10 +65,24 @@ pnpm dev
 | Upstream   | <http://localhost:8090/default>                             |
 | Postgres   | `postgresql://huexolotl:huexolotl@localhost:5432/huexolotl` |
 
-To override a
-[default](https://huexolotl.crate-works.org/reference/environment-variables/#outside-production),
-set it in `.env`. The scripts and Prisma read `.env` too, and variables that are
-already set win.
+Settings are documented in
+[Environment variables](https://huexolotl.crate-works.org/reference/environment-variables/).
+These have other defaults in development:
+
+| Variable                                | Default                                                     |
+| --------------------------------------- | ----------------------------------------------------------- |
+| `NODE_ENV`                              | `development`                                               |
+| `DATABASE_URL`                          | `postgresql://huexolotl:huexolotl@localhost:5432/huexolotl` |
+| `OPENSEARCH_URL`                        | `http://localhost:9200`                                     |
+| `OCFL_ROOT`                             | `storage/ocfl`                                              |
+| `HUEXOLOTL_HOST`                        | `localhost`                                                 |
+| `LOG_LEVEL`                             | `debug`                                                     |
+| `OIDC_ISSUER`                           | `http://localhost:8080`                                     |
+| `OIDC_SIGNING_KEYS`, `OIDC_COOKIE_KEYS` | generated at each start                                     |
+| `ADMIN_ORIGIN`                          | `http://admin.localhost:8080`                               |
+
+To override one, set it in `.env`. The scripts and Prisma read `.env` too, and
+variables that are already set win.
 
 ## Local sign-in
 

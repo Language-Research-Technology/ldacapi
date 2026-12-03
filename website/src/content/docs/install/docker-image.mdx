@@ -36,6 +36,7 @@ OPENSEARCH_URL=http://opensearch.example.org:9200
 OPEN_LICENSES=https://creativecommons.org/licenses/by/4.0/
 ```
 
+- The file will hold passwords and keys, so make it readable only by you: `chmod 600 huexolotl.env`.
 - Don't put quotes around values, as Docker keeps them.
 - Don't set `HUEXOLOTL_HOST`. The image needs its own value to accept connections.
 - `localhost` means the container itself, not its host.
@@ -45,6 +46,14 @@ People can't sign in, and there are no admin pages, until you set up
 
 ```sh
 docker run --rm ghcr.io/crate-works/huexolotl:main pnpm -s generate-keys >> huexolotl.env
+```
+
+Sign-in also needs your repository's address and the [apps](/configure/sign-in/#add-an-app) that sign people in, as JSON on
+one line. This is for Oni:
+
+```dotenv
+OIDC_ISSUER=https://data.example.org
+OIDC_CLIENTS=[{"client_id":"oni","redirect_uris":["https://data.example.org/auth/callback"],"post_logout_redirect_uris":["https://data.example.org/"]}]
 ```
 
 See [every setting](/reference/environment-variables/).

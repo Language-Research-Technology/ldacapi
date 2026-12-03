@@ -14,10 +14,10 @@ Three things need a backup:
 | What | Why |
 | --- | --- |
 | The repository, in `OCFL_DIR` | It holds your crates, and nothing else can replace them |
-| `.env`, `huexolotl.env` and `downloader.env` | They hold your settings and secrets. Keep the copies private |
+| The directory that holds `compose.yaml` | It holds your settings and secrets. Keep the copies private |
 | The database | You can rebuild the indexes in it, but a backup is the quickest way back from a bad upgrade |
 
-Copy the repository and the settings with your usual backup tool, while no import is running. Back up the database with:
+Copy the repository and the directory with your usual backup tool, while no import is running. Back up the database with:
 
 ```sh
 docker compose exec -T db pg_dump -U huexolotl -Fc huexolotl > huexolotl-$(date +%F).dump
@@ -34,12 +34,13 @@ huexolotl has no numbered releases. Each change to it publishes a new `main` ima
 2. Note which version you are running, in case you need to go back to it:
 
    ```sh
-   docker image inspect ghcr.io/crate-works/huexolotl:main \
+   docker inspect "$(docker compose ps -q api)" \
      --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}'
    ```
 
 3. Look for [changes to the `deploy/` directory](https://github.com/crate-works/huexolotl/commits/main/deploy) since you
-   last upgraded, and make the same changes to your copy.
+   last upgraded, and make the same changes to your copy. If you have [gone back to an earlier version](#restore-the-database)
+   since then, also change `sha-…` back to `main` in the `image` of both `api` and `worker`, or nothing will be upgraded.
 
 4. Download the new images, stop huexolotl, update the database and start again:
 
@@ -48,9 +49,11 @@ huexolotl has no numbered releases. Each change to it publishes a new `main` ima
    docker compose stop api worker
    docker compose run --rm api pnpm db:deploy
    docker compose up -d
+   docker compose restart caddy oni
    ```
 
-   This also updates the other parts, such as Oni and the Downloader, within the versions set in `compose.yaml`.
+   This also updates the other parts, such as Oni and the Downloader, within the versions set in `compose.yaml`. The last
+   command applies any changes to `Caddyfile` and `oni/configuration.json`, which `up` doesn't.
 
 5. Check that the worker has started:
 
@@ -118,12 +121,18 @@ To go back to how things were before an upgrade:
    docker compose exec -T db pg_restore -U huexolotl -d postgres --clean --if-exists --create < huexolotl-<date>.dump
    ```
 
-3. Choose the version to run. To go back to the earlier one, change `main` to `sha-` and the first seven characters of the
-   version you noted, such as `sha-f330a2a`, in the `image` of both `api` and `worker` in `compose.yaml`. To stay on the new
-   version, run `docker compose run --rm api pnpm db:deploy`.
+3. Choose the version to run:
+
+   - **To go back to the earlier one**, put back your copy of the directory that holds `compose.yaml`, which undoes the
+     changes you made for the upgrade. Then change `main` to `sha-` and the first seven characters of the version you
+     noted, such as `sha-f330a2a`, in the `image` of both `api` and `worker` in `compose.yaml`.
+   - **To stay on the new one**, run `docker compose run --rm api pnpm db:deploy`.
 
 4. Delete the search index, which the backup doesn't cover, and
-   [rebuild the indexes](#when-the-search-fields-have-changed). The last command there starts huexolotl again.
+   [rebuild the indexes](#when-the-search-fields-have-changed). The last command there starts huexolotl again. If
+   OpenSearch went back to an earlier version too, [give it an empty directory](#when-opensearch-wont-start) instead.
+
+5. If you put back the directory, run `docker compose restart caddy oni`.
 
 ## Move from ldacapi
 

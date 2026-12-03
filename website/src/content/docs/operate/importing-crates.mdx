@@ -61,6 +61,9 @@ An import can leave these out and still succeed:
 - **Symlinks**, which the import never follows. Each gets a warning.
 - **Folders that aren't in a crate and have no crate inside them**, with a warning.
 
+If the repository already holds files that an import skips, `sync` removes them from the crate's new version. Earlier
+versions keep them.
+
 These problems make the command fail at the end, after it has imported the other crates:
 
 | Problem | What to do |

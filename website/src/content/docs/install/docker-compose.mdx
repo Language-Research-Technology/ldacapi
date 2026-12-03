@@ -85,10 +85,8 @@ the export to user id 1000.
 4. Fill them in. The comments in each explain its settings.
 
    - `.env` has the hostnames, passwords and storage directories.
-   - `huexolotl.env` has [sign-in](/configure/sign-in/),
-     [licences](/configure/licences/) and
-     [admins](/configure/admin-pages/). Leave out `DATABASE_URL`, `OPENSEARCH_URL`,
-     `OCFL_ROOT`, `OIDC_ISSUER`, `OIDC_CLIENTS` and `ADMIN_ORIGIN`, which are set for you.
+   - `huexolotl.env` has [sign-in](/configure/sign-in/), [licences](/configure/licences/) and
+     [admins](/configure/admin-pages/).
    - `downloader.env` has the Downloader's session secret and [email settings](/configure/downloader/#email).
 
 5. Create the storage directories, using the paths you set in `.env`. These are the defaults:
@@ -108,7 +106,8 @@ the export to user id 1000.
    ```
 
 7. Edit `oni/configuration.json` to make the website yours. Its text, links and map area are examples, some of them
-   LDaCA's. Leave the `api` section as it is.
+   LDaCA's. Leave the `api` section as it is. If you change the file once huexolotl is running, apply it with
+   `docker compose restart caddy oni`.
 
 </Steps>
 

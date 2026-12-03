@@ -5,13 +5,13 @@ sidebar:
   order: 1
 ---
 
-huexolotl takes all its settings from environment variables. If one is missing or wrong, it refuses to start and names
-the variable. It treats an empty value as not set.
+huexolotl takes all its settings from environment variables. If a required one is missing, or one has an invalid value,
+it refuses to start and names the variable. It treats an empty value as not set.
 
 With Docker Compose, put them in `huexolotl.env`, without quotes around the values, and run `docker compose up -d` to
 apply a change. The API and the worker need the same settings, and so do the commands that import and index crates.
 
-The defaults below are those of the Docker image. They [differ](#outside-production) when you run the code directly.
+The defaults below are those of the Docker image.
 
 ## Services and storage
 
@@ -32,7 +32,7 @@ Docker Compose sets the first two for you.
 | `HUEXOLOTL_PORT` | The port the API listens on. | `8080` |
 | `HUEXOLOTL_MAX_PARAM_LENGTH` | The longest id the API accepts in a URL, in characters. | `500` |
 | `LOG_LEVEL` | How much to log: `trace`, `debug`, `info`, `warn`, `error`, `fatal` or `silent`. | `info` |
-| `NODE_ENV` | Leave it alone in the image. Other values are for [development](#outside-production). | `production` |
+| `NODE_ENV` | Leave it alone. Other values are for development. | `production` |
 
 ## Licences
 
@@ -45,9 +45,12 @@ See [Licences and access](/configure/licences/).
 | `DEFAULT_LICENSE` | The content licence of crates that have none. | None |
 | `DEFAULT_LICENSE_NAME` | The name people see for `DEFAULT_LICENSE`. | Required with `DEFAULT_LICENSE` |
 | `REMS_ENDPOINT` | The REMS API, such as `https://rems.example.org/api`. Without it, only open licences give access. | None |
-| `REMS_USER` | The REMS user that looks up entitlements. | Required with `REMS_ENDPOINT` |
-| `REMS_KEY` | The API key for REMS. | Required with `REMS_ENDPOINT` |
+| `REMS_USER` | The REMS user that looks up entitlements. | None |
+| `REMS_KEY` | The API key for REMS. | None |
 | `ENROLLMENT_URL` | Where people apply for a licence. An `https` URL containing `{licenseId}`. | None |
+
+`REMS_ENDPOINT` needs `REMS_USER` and `REMS_KEY` too, but huexolotl doesn't check them when it starts. Without them, it
+refuses everything that isn't under an open licence, and logs an error.
 
 ## Sign-in
 
@@ -102,29 +105,8 @@ These go in `downloader.env`. See [Downloader](/configure/downloader/). `compose
 | `SMTP_URL` | The [server](/configure/downloader/#email) that sends the emails. | Required |
 | `SENTRY_DSN` | Where to report errors, if you use Sentry. | None |
 
-## Outside production
-
-When you run the code directly, `NODE_ENV` is `development` unless you set it. These then differ:
-
-| Variable | Default in development |
-| --- | --- |
-| `DATABASE_URL` | `postgresql://huexolotl:huexolotl@localhost:5432/huexolotl` |
-| `OPENSEARCH_URL` | `http://localhost:9200` |
-| `OCFL_ROOT` | `storage/ocfl` |
-| `HUEXOLOTL_HOST` | `localhost` |
-| `LOG_LEVEL` | `debug` |
-| `OIDC_ISSUER` | `http://localhost:8080` |
-| `OIDC_SIGNING_KEYS`, `OIDC_COOKIE_KEYS` | New keys at each start, which sign everyone out |
-| `ADMIN_ORIGIN` | `http://admin.localhost:8080` |
-
-URLs can also start with `http` there. If you run the code directly with `NODE_ENV=production`, `OCFL_ROOT` is always
-required and `HUEXOLOTL_HOST` is `localhost`.
-
-`NODE_ENV=test` is for huexolotl's own tests. It uses a database called `huexolotl_test` and a search index called
-`entities_test`, and logs nothing.
-
 <style>{`
-  .sl-markdown-content td:nth-child(2):nth-last-child(2) {
+  .sl-markdown-content td:nth-child(2) {
     min-width: 14rem;
     overflow-wrap: anywhere;
   }

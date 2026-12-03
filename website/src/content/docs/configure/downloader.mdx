@@ -8,43 +8,9 @@ sidebar:
 The [Downloader](https://downloader.crate-works.org) lets people who have signed in pick files from across your
 collections. It puts the files in one zip and emails them a link to it. People get only the files their licences allow.
 
-The Docker Compose setup includes it, at `https://downloader.<DOMAIN>`.
-
-## Set it up
-
-You need [sign-in](/configure/sign-in/), with an identity provider that supplies people's email addresses, and an SMTP
-server to send email through.
-
-1. Point the DNS for `downloader.<DOMAIN>` at your host.
-
-2. Choose where to keep the zips, and create two directories there. A network drive (NFS) works:
-
-   ```sh
-   sudo install -d -o 1000 -g 1000 /mnt/huexolotl/downloads/{buckets,meta}
-   ```
-
-3. In `.env`, set that location and two secrets. Make each secret with `openssl rand -hex 32`:
-
-   ```dotenv
-   DOWNLOADS_DIR=/mnt/huexolotl/downloads
-   DOWNLOADER_CLIENT_SECRET=your-first-secret
-   DOWNLOADER_S3_SECRET=your-second-secret
-   ```
-
-4. Copy `downloader.env.example` to `downloader.env`, then set another secret and [the email settings](#email) in it:
-
-   ```dotenv
-   SESSION_SECRET=your-third-secret
-   EMAIL_FROM=downloads@example.org
-   SMTP_URL=smtp://user:pass@relay.example.org:587
-   ```
-
-5. Keep the secrets private, and start it:
-
-   ```sh
-   chmod 600 .env downloader.env
-   docker compose up -d
-   ```
+The [Docker Compose setup](/install/docker-compose/) includes it, at `https://downloader.<DOMAIN>`. It needs
+[sign-in](/configure/sign-in/), with an identity provider that supplies people's email addresses, and an SMTP server to
+send email through. After changing its settings, in `downloader.env`, run `docker compose up -d`.
 
 ## Storage
 

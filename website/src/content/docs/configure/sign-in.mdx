@@ -31,6 +31,8 @@ know about huexolotl. Without an upstream provider, sign-in is off and people ca
    OIDC_UPSTREAM_CLIENT_SECRET=your-client-secret
    ```
 
+   If you don't use Docker Compose, you must also [set `OIDC_ISSUER` and `OIDC_CLIENTS`](/install/docker-image/#configure-it).
+
 3. Add the keys that sign people's tokens and cookies, unless `huexolotl.env` already has them:
 
    ```sh
@@ -59,7 +61,7 @@ already lists Oni and the Downloader in `compose.yaml`. Add others there, as it 
 | `post_logout_redirect_uris` | Optional. Where people can be sent back to after signing out. |
 | `client_secret` | Optional. A secret for apps that run on a server. Leave it out for apps that run in the browser, which must use PKCE instead. |
 
-For example, this is Oni's entry:
+For example, this is Oni's entry. In `huexolotl.env`, write the list on one line:
 
 ```json
 [

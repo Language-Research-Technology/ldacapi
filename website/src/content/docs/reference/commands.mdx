@@ -31,8 +31,8 @@ docker run --rm --env-file huexolotl.env --mount type=bind,src=/srv/huexolotl/oc
   ghcr.io/crate-works/huexolotl:main pnpm index
 ```
 
-Except for `pnpm generate-keys`, every command needs the same settings as the API. A command that fails exits with a
-status other than 0, so a script can check it.
+`pnpm generate-keys` needs no settings, and `pnpm db:deploy` needs only `DATABASE_URL`. The other commands need the same
+settings as the API. A command that fails exits with a status other than 0, so a script can check it.
 
 `pnpm crates:import` and `pnpm index` do the indexing themselves, so they work even when no worker is running.
 
