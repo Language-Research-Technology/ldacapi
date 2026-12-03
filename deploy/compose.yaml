@@ -28,8 +28,8 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./oni/configuration.json:/srv/oni/configuration.json:ro
-      - ./data/caddy/data:/data
-      - ./data/caddy/config:/config
+      - ${DATA_DIR:?Set DATA_DIR in .env}/caddy/data:/data
+      - ${DATA_DIR}/caddy/config:/config
     # The downloader reaches the API's sign-in and its zips' bucket through Caddy, without leaving the host
     networks:
       default:
@@ -206,7 +206,7 @@ services:
       POSTGRES_USER: ldacapi
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      - ./data/postgres:/var/lib/postgresql
+      - ${DATA_DIR}/postgres:/var/lib/postgresql
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "ldacapi", "-d", "ldacapi"]
       interval: 5s
@@ -224,7 +224,7 @@ services:
       DISABLE_PERFORMANCE_ANALYZER_AGENT_CLI: "true"
       OPENSEARCH_JAVA_OPTS: -Xms${OPENSEARCH_HEAP:-1g} -Xmx${OPENSEARCH_HEAP:-1g}
     volumes:
-      - ./data/opensearch:/usr/share/opensearch/data
+      - ${DATA_DIR}/opensearch:/usr/share/opensearch/data
     healthcheck:
       test: ["CMD", "curl", "-sf", "localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s"]
       interval: 10s
