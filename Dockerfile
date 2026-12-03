@@ -2,7 +2,7 @@ FROM node:26-slim AS base
 RUN apt-get update \
   && apt-get install -y --no-install-recommends openssl \
   && rm -rf /var/lib/apt/lists/*
-COPY --from=ghcr.io/pnpm/pnpm:12.25.1 /opt/pnpm /opt/pnpm
+COPY --from=ghcr.io/pnpm/pnpm:12.26.0 /opt/pnpm /opt/pnpm
 RUN for bin in pnpm pn pnpx pnx; do ln -s "/opt/pnpm/$bin" "/usr/local/bin/$bin"; done
 ENV pnpm_config_store_dir=/pnpm-store \
   CHECKPOINT_DISABLE=1
