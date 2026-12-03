@@ -47,7 +47,8 @@ configures them as follows:
   [`LicenceAccess`](https://arocapi.crate-works.org/configuration/access/#access),
   with the licences a user holds looked up in REMS
   ([licence checks against an external authority](https://arocapi.crate-works.org/strategies/access/#licence-checks-against-an-external-authority));
-  see [Licences](#licences) (`src/auth.ts`).
+  see
+  [Licences and access](https://huexolotl.crate-works.org/configure/licences/) (`src/auth.ts`).
 
 huexolotl adds the rest of the server on top (terms as in [GLOSSARY.md](GLOSSARY.md)):
 
@@ -107,9 +108,11 @@ pnpm dev
 | Postgres   | `postgresql://huexolotl:huexolotl@localhost:5432/huexolotl` |
 
 Copy `.env.example` to `.env` before starting the API: it sets
-`OPEN_LICENSES`, which is required (see [Licences](#licences)), and turns
-sign-in on (see [Local sign-in](#local-sign-in)). To override a default, set
-it in `.env`.
+`OPEN_LICENSES`, which is required, and turns sign-in on (see
+[Local sign-in](#local-sign-in)). To override a
+[default](https://huexolotl.crate-works.org/reference/environment-variables/#outside-production),
+set it in `.env`. The scripts and Prisma read `.env` too, and variables that are
+already set win. `src/configuration.ts` validates them at startup.
 
 ## Scripts
 
@@ -325,157 +328,7 @@ worker `NODE_OPTIONS=--max-old-space-size=<MB>`.
   three tries the job fails with "Its worker died on each of 3 attempts".
   Raise the limit with `NODE_OPTIONS=--max-old-space-size=<MB>` to index it.
 
-## Configuration
-
-Configuration comes only from environment variables, validated at startup
-(`src/configuration.ts`). `pnpm dev`, `pnpm crates:import`, `pnpm index` and Prisma
-also read `.env` if it exists, without overriding variables that are already
-set.
-
-| Variable                                                   | Default                                                     |
-| ---------------------------------------------------------- | ----------------------------------------------------------- |
-| `NODE_ENV`                                                 | `development`                                               |
-| `DATABASE_URL`                                             | `postgresql://huexolotl:huexolotl@localhost:5432/huexolotl` |
-| `OPENSEARCH_URL`                                           | `http://localhost:9200`                                     |
-| `OCFL_ROOT`                                                | `storage/ocfl`                                              |
-| `HUEXOLOTL_PORT`                                           | `8080`                                                      |
-| `HUEXOLOTL_HOST`                                           | `localhost`                                                 |
-| `HUEXOLOTL_MAX_PARAM_LENGTH`                               | `500`                                                       |
-| `LOG_LEVEL`                                                | `debug` in development, otherwise `info`                    |
-| `ENTITY_INDEX`                                             | `entities`                                                  |
-| `OPEN_LICENSES`                                            | none; always required                                       |
-| `DEFAULT_METADATA_LICENSE`                                 | none                                                        |
-| `DEFAULT_LICENSE`                                          | none                                                        |
-| `DEFAULT_LICENSE_NAME`                                     | none; required with `DEFAULT_LICENSE`                       |
-| `REMS_USER`, `REMS_KEY`, `REMS_ENDPOINT`, `ENROLLMENT_URL` | none                                                        |
-| `OIDC_UPSTREAM_ISSUER`                                     | none (sign-in is off)                                       |
-| `OIDC_UPSTREAM_CLIENT_ID`, `OIDC_UPSTREAM_CLIENT_SECRET`   | none                                                        |
-| `OIDC_ISSUER`                                              | `http://localhost:8080`                                     |
-| `OIDC_CLIENTS`                                             | `[]`                                                        |
-| `OIDC_SIGNING_KEYS`, `OIDC_COOKIE_KEYS`                    | generated at each start outside production                  |
-| `ADMIN_ORIGIN`                                             | `http://admin.localhost:8080` outside production            |
-| `ADMIN_USERS`                                              | none (nobody is an admin)                                   |
-
-`OPEN_LICENSES` must always be set (see [Licences](#licences)). With
-`NODE_ENV=production`, `DATABASE_URL`, `OPENSEARCH_URL` and `OCFL_ROOT` also
-have no defaults and must be set.
-
-### Licences
-
-Every entity has a metadata licence, which guards its RO-Crate metadata
-(`/entity/:id/metadata`), and a content licence, which guards a file's bytes
-(`/file/:id`)
-([two licences per entity](https://arocapi.crate-works.org/concepts/licences/#two-licences-per-entity)).
-[Preparing your crates](https://huexolotl.crate-works.org/introduction/preparing-your-crates/#set-the-licences)
-says where a crate sets them.
-
-Each default fills in only its own licence: `DEFAULT_METADATA_LICENSE` the
-metadata licence, and `DEFAULT_LICENSE` the root dataset's content licence,
-which every entity with none of its own or from a parent inherits. Most
-production crates have no metadata licence, so production needs
-`DEFAULT_METADATA_LICENSE`.
-
-The Licence facet labels a licence with its `name` in the crate, and
-`DEFAULT_LICENSE` with `DEFAULT_LICENSE_NAME`, which the API and worker refuse
-to start without when `DEFAULT_LICENSE` is set.
-
-`OPEN_LICENSES` lists the open licences, comma-separated: anyone may read
-what they cover, signed in or not, and the indexer labels entities under them
-`Public` for Oni (`AuthorizationByApplication` otherwise). The API refuses to
-start without it. `.env.example` lists five Creative Commons licences:
-
-```dotenv
-OPEN_LICENSES=https://creativecommons.org/licenses/by/3.0/au/,https://creativecommons.org/licenses/by/4.0/,https://creativecommons.org/licenses/by-nc/4.0/,https://creativecommons.org/licenses/by-nd/3.0/au/,https://creativecommons.org/licenses/by-nc-nd/4.0/
-```
-
-The request-time check follows a change to the list at once, but stored labels
-only catch up when the crate is reindexed.
-
-Any other licence needs an entitlement to it in REMS, looked up at `REMS_ENDPOINT` with `REMS_USER`
-and `REMS_KEY`, once per request. If REMS can't be reached or returns an
-error, the API logs it and treats the user as holding no licences, so
-restricted entities are refused until it recovers.
-
-A refused request gets 401 if it is anonymous, so the client can prompt a
-sign-in, and 403 if it is signed in
-([Denied is 401 or 403](https://arocapi.crate-works.org/concepts/visibility-vs-access/#denied-is-401-or-403-never-404)).
-The enrolment link isn't on the error: every entity the API returns carries
-an `access` object, and for each licence the user doesn't hold it has a
-`metadataAuthorizationUrl` or `contentAuthorizationUrl`. That link is
-`ENROLLMENT_URL` with every `{licenseId}` replaced by the URL-encoded licence
-id, e.g.
-
-```dotenv
-ENROLLMENT_URL=https://rems.example.org/apply-for?resource={licenseId}
-```
-
-Without `ENROLLMENT_URL` no link is offered. The API refuses to start if it
-has no `{licenseId}`, isn't a URL (https in production), or uses the old
-`${licenseId}` form (drop the `$`).
-
-### Sign-in
-
-The API is an OIDC provider with `OIDC_ISSUER`, its public origin, as the
-issuer. It signs users in at the upstream provider, an external OIDC provider
-such as CILogon or AAF. Sign-in is on when `OIDC_UPSTREAM_ISSUER` is set;
-without it there is no discovery or `/oauth/*` route, and every request is
-anonymous.
-
-- `OIDC_UPSTREAM_ISSUER`, `OIDC_UPSTREAM_CLIENT_ID` and
-  `OIDC_UPSTREAM_CLIENT_SECRET` are the upstream provider's issuer URL and the
-  client registered there. Register `<OIDC_ISSUER>/oauth/callback` (e.g.
-  `http://localhost:8080/oauth/callback`) as that client's redirect URI.
-- `OIDC_ISSUER` is an origin, with no path. It is required, and must be https,
-  in production when sign-in is on.
-- `OIDC_CLIENTS` lists the apps allowed to get tokens, at least one when
-  sign-in is on, as a JSON array of
-  `client_id`, `redirect_uris`, and optionally `post_logout_redirect_uris` and
-  `client_secret`. Clients without a secret are public and must use PKCE. For
-  the Oni in Docker Compose:
-
-  ```dotenv
-  OIDC_CLIENTS=[{"client_id":"oni","redirect_uris":["http://localhost:3000/auth/callback"],"post_logout_redirect_uris":["http://localhost:3000/"]}]
-  ```
-
-- `OIDC_SIGNING_KEYS` is a JWKS, `{"keys":[…]}`, of private RSA keys that sign
-  our tokens; each needs a `kid` and `alg` `RS256`. `OIDC_COOKIE_KEYS` is a
-  comma-separated list of secrets, each at least 32 characters, that sign the
-  provider's cookies. The first key in each signs, and the rest only verify.
-  Both are required in production when sign-in is on. Elsewhere, if unset,
-  the API generates throwaway keys at each start, so every restart signs
-  everyone out. Generate them with `pnpm generate-keys`, which prints both
-  lines ready for `.env`. In development, run it once so `pnpm dev` restarts
-  keep you signed in:
-
-  ```sh
-  pnpm generate-keys >> .env
-  ```
-
-To rotate the signing key, put a new one (from `pnpm generate-keys`) first in
-`OIDC_SIGNING_KEYS`, keep the old one second, and deploy. Remove the old one
-after 15 minutes, once the access tokens it signed have expired. Rotate cookie
-keys the same way, removing the old one after the 30-day session lifetime, or
-straight away if everyone signing in again is acceptable.
-
-At startup the API fetches the upstream provider's discovery document, and
-logs an error naming `OIDC_UPSTREAM_ISSUER` if it can't. It keeps running and
-tries again at the next sign-in.
-
-Discovery is at `<OIDC_ISSUER>/.well-known/openid-configuration`. Oni's
-`api.oidc.endpoint` is `OIDC_ISSUER` and its `api.oidc.clientId` is a
-`client_id` in `OIDC_CLIENTS`.
-
-Downloads and media players can't send a bearer token, so for restricted
-files to download and play in Oni, serve Oni and the API from the same origin
-and set Oni's `api.rocrate.usesTokenCookie` to `true`. Oni then keeps
-its access token in the `oni_access_token` cookie, and the API accepts it on
-`/api/file/:id`, except on requests from other sites. arocapi marks those
-responses `Cache-Control: private, no-cache`
-([Caching](https://arocapi.crate-works.org/configuration/access/#caching)), so
-shared caches don't keep restricted files. See
-`docs/adr/0010-file-requests-take-a-token-cookie.md`.
-
-### Local sign-in
+## Local sign-in
 
 Docker Compose runs a fake upstream provider,
 [mock-oauth2-server](https://github.com/navikt/mock-oauth2-server), at
@@ -491,55 +344,21 @@ username. Type any; it becomes your `sub`, with `name` the same and `email`
 `<username>@example.com`. Sign in as `admin` to use the admin pages, or add your
 username to `ADMIN_USERS` in `.env`. Anyone else sees "Not an admin".
 
-To try the [Downloader](#the-downloader) against `pnpm dev`, run
+Unless you set signing and cookie keys, each restart of `pnpm dev` signs you
+out. Run this once to keep you signed in:
+
+```sh
+pnpm generate-keys >> .env
+```
+
+To try the [Downloader](https://huexolotl.crate-works.org/configure/downloader/) against `pnpm dev`, run
 `docker compose --profile downloader up -d` and open `http://localhost:7000`.
 versitygw holds the zips, as in production, and
 [Mailpit](https://mailpit.axllent.org/) catches the emails, at
-`http://localhost:8025`.
+`http://localhost:8025`. The Downloader's and versitygw's image versions are
+set in both `docker-compose.yml` and `deploy/compose.yaml`; change each in both.
 
-### Admin pages
-
-The admin pages are at `<ADMIN_ORIGIN>/admin/`. `ADMIN_ORIGIN` is an origin,
-with no path, such as `https://admin.example.org`, and must differ from
-`OIDC_ISSUER`. Crate files are served on the API's origin with their own
-content type. arocapi sandboxes them, except audio and video, but that rests
-on each response's headers, so a separate origin keeps any script a crate file
-does run away from admin (huexolotl's
-[ADR 0002](docs/adr/0002-server-rendered-admin-pages.md)). It defaults to `http://admin.localhost:8080`
-outside production, which browsers resolve to this machine; in production it
-must be https. The admin pages are on only when sign-in is and `ADMIN_ORIGIN`
-is set; otherwise startup logs a warning and `/admin/` is not found. On the
-admin origin only `/admin/` is served, and on any other host `/admin/` is not
-found. Visiting them signs you in through our own OIDC provider, as Oni does,
-so you need no other password or key.
-
-The admin pages run in the API's process, so the reverse proxy must route the
-admin hostname to the API too, and pass the browser's `Host` header through
-unchanged: the API tells the two origins apart by `Host`, not by
-`X-Forwarded-Host`.
-
-`ADMIN_USERS` is a comma-separated list of the `sub`s of admins. Anyone else who
-signs in gets a page saying they aren't an admin, showing the `sub` to add.
-Every request checks the list, so removing someone takes effect as soon as the
-API restarts. An admin session lasts 8 hours, and signing out of the admin
-pages also ends the session at our provider, ending on a signed-out page with a
-link to sign in again.
-
-The crates page shows each crate's index state. It can index, reindex or
-delete one crate's indexes, or with its box ticked, a crate's and those of the
-crates under it: the listed crates whose id is the crate's id followed by `/`.
-It can also index or reindex every crate in the repository, which deletes the
-indexes of crates gone from it and fails a crate it can't read, or delete every
-index, which empties both indexes, discards the jobs waiting, clears every
-failure and leaves every crate listed as not indexed. If deleting every index
-fails, the page says so, with the error, until it next succeeds. An
-action on a crate the page doesn't list is refused. The page reloads itself
-until the work finishes. Each action, accepted or refused, is logged at `info`
-with the admin's `sub`.
-
-The admin pages are a client of our provider that needs no entry in
-`OIDC_CLIENTS`; their client secret and session keys are derived from
-`OIDC_COOKIE_KEYS`, so they rotate with it.
+## Admin pages' stylesheet
 
 The admin pages are styled with [Tailwind](https://tailwindcss.com/), built by
 `@tailwindcss/cli` from `src/admin/admin.css`, which scans the Eta templates in
@@ -621,41 +440,6 @@ merging, restore the database from the backup.
 
 To restore the database from a backup, stop the API and run
 `docker compose exec -T db pg_restore -U huexolotl -d huexolotl --clean < huexolotl-<date>.dump`.
-
-### The Downloader
-
-The [Downloader](https://github.com/crate-works/downloader), at
-`downloader.<DOMAIN>`, lets a signed-in user pick files across collections and
-get them as one zip: it streams them from the API with the user's access token,
-stores the zip, and emails a link to it, valid for 24 hours. It signs in through
-the API as the `downloader` client, with `DOWNLOADER_CLIENT_SECRET` from `.env`,
-and calls the API inside the stack rather than through Caddy. Its image rewrites
-its own files at start, so it is the one container whose root filesystem isn't
-read-only.
-
-The zips are kept in [versitygw](https://github.com/versity/versitygw), an S3
-server over the files in `DOWNLOADS_DIR`. It keeps their metadata in
-`DOWNLOADS_DIR/meta` rather than in extended attributes, so `DOWNLOADS_DIR` can
-be on NFS. The Downloader addresses the bucket `downloader` on `DOMAIN`, so its
-links are `https://downloader.<DOMAIN>/exports/…`, which Caddy sends to
-versitygw without the Downloader's cookies. Only the Downloader holds the key,
-`DOWNLOADER_S3_SECRET`: a link works only as signed, for the one zip, for `GET`,
-until it expires; anything unsigned, altered or expired is refused. A bucket is
-created on start, and `downloads-cleanup` deletes zips two days old, as
-versitygw doesn't expire them.
-
-It sends the emails through the SMTP server in `SMTP_URL`, in `downloader.env`.
-
-Its sign-in lasts as long as one access token, 15 minutes, as it doesn't
-refresh tokens. Past that the user signs in again, which the API's session
-makes a click. An export keeps the token it started with, so one still
-running after 15 minutes gets the files anyone may read but lists the rest as
-missing in its email.
-
-The Downloader's image follows its major version, `1`, so `docker compose pull`
-takes its minor and patch releases. versitygw's is pinned to a version. Both
-are set in `compose.yaml` and in the development `docker-compose.yml`; change
-each in both.
 
 ## Release notes
 

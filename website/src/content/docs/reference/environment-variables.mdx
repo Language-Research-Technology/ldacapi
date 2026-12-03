@@ -1,0 +1,124 @@
+---
+title: Environment variables
+description: Every setting huexolotl accepts, with its default and when it is required.
+sidebar:
+  order: 1
+---
+
+huexolotl takes all its settings from environment variables. If one is missing or wrong, it refuses to start and names
+the variable. It treats an empty value as not set.
+
+With Docker Compose, put them in `huexolotl.env`, without quotes around the values, and run `docker compose up -d` to
+apply a change. The API and the worker need the same settings, and so do the commands that import and index crates.
+
+The defaults below are those of the Docker image. They [differ](#outside-production) when you run the code directly.
+
+## Services and storage
+
+Docker Compose sets the first two for you.
+
+| Variable | Default | Required | What it sets |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | None | Always | The Postgres database, such as `postgresql://user:password@host:5432/huexolotl`. |
+| `OPENSEARCH_URL` | None | Always | The OpenSearch server, such as `http://opensearch:9200`. |
+| `OCFL_ROOT` | `/ocfl` | No | The directory that holds your repository. In the image, mount yours at `/ocfl` instead of changing this. |
+| `ENTITY_INDEX` | `entities` | No | The name of the search index in OpenSearch. |
+
+## The API's server
+
+| Variable | Default | Required | What it sets |
+| --- | --- | --- | --- |
+| `HUEXOLOTL_HOST` | `0.0.0.0` | No | The address the API listens on. Leave it alone in the image, or its health check fails. |
+| `HUEXOLOTL_PORT` | `8080` | No | The port the API listens on. |
+| `HUEXOLOTL_MAX_PARAM_LENGTH` | `500` | No | The longest id the API accepts in a URL, in characters. |
+| `LOG_LEVEL` | `info` | No | How much to log: `trace`, `debug`, `info`, `warn`, `error`, `fatal` or `silent`. |
+| `NODE_ENV` | `production` | No | Leave it alone in the image. Other values are for [development](#outside-production). |
+
+## Licences
+
+See [Licences and access](/configure/licences/).
+
+| Variable | Default | Required | What it sets |
+| --- | --- | --- | --- |
+| `OPEN_LICENSES` | None | Always | The ids of the licences anyone can read under, separated by commas. |
+| `DEFAULT_METADATA_LICENSE` | None | No | The metadata licence of crates that have none. |
+| `DEFAULT_LICENSE` | None | No | The content licence of crates that have none. |
+| `DEFAULT_LICENSE_NAME` | None | With `DEFAULT_LICENSE` | The name people see for `DEFAULT_LICENSE`. |
+| `REMS_ENDPOINT` | None | No | The REMS API, such as `https://rems.example.org/api`. Without it, only open licences give access. |
+| `REMS_USER` | None | With `REMS_ENDPOINT` | The REMS user that looks up entitlements. |
+| `REMS_KEY` | None | With `REMS_ENDPOINT` | The API key for REMS. |
+| `ENROLLMENT_URL` | None | No | Where people apply for a licence. An `https` URL containing `{licenseId}`. |
+
+## Sign-in
+
+See [Sign-in](/configure/sign-in/). Sign-in is on when `OIDC_UPSTREAM_ISSUER` is set, and the others marked "For sign-in"
+are then required. Docker Compose sets `OIDC_ISSUER` and `OIDC_CLIENTS` for you.
+
+| Variable | Default | Required | What it sets |
+| --- | --- | --- | --- |
+| `OIDC_UPSTREAM_ISSUER` | None | No | The upstream provider's issuer, an `https` URL. |
+| `OIDC_UPSTREAM_CLIENT_ID` | None | For sign-in | huexolotl's client id at the upstream provider. |
+| `OIDC_UPSTREAM_CLIENT_SECRET` | None | For sign-in | huexolotl's client secret there. |
+| `OIDC_ISSUER` | None | For sign-in | The public address of your repository: `https://` and a hostname, with no path. |
+| `OIDC_CLIENTS` | `[]` | For sign-in | The [apps](/configure/sign-in/#add-an-app) that can sign people in, as a JSON array with at least one. |
+| `OIDC_SIGNING_KEYS` | None | For sign-in | The [keys](/configure/sign-in/#rotate-the-keys) that sign tokens, as a JSON Web Key Set of private RSA keys. Each needs a `kid`, and `RS256` as its `alg`. |
+| `OIDC_COOKIE_KEYS` | None | For sign-in | The keys that sign cookies, separated by commas. Each is at least 32 characters. |
+
+## Admin pages
+
+See [Admin pages](/configure/admin-pages/). Docker Compose sets `ADMIN_ORIGIN` for you.
+
+| Variable | Default | Required | What it sets |
+| --- | --- | --- | --- |
+| `ADMIN_ORIGIN` | None | For the admin pages | Their address: `https://` and a hostname, with no path. It must differ from `OIDC_ISSUER`. |
+| `ADMIN_USERS` | None | No | The `sub` of each admin, separated by commas. Without it, nobody is an admin. |
+
+## Docker Compose's own settings
+
+Docker Compose reads these from `.env`, next to `compose.yaml`.
+
+| Variable | Default | Required | What it sets |
+| --- | --- | --- | --- |
+| `DOMAIN` | None | Always | Your repository's hostname. The Downloader is at `downloader.` in front of it. |
+| `ADMIN_DOMAIN` | None | Always | The admin pages' hostname. |
+| `ACME_EMAIL` | None | Always | Your email address, for the Let's Encrypt account that provides HTTPS certificates. |
+| `POSTGRES_PASSWORD` | None | Always | The database's password. |
+| `DOWNLOADER_CLIENT_SECRET` | None | Always | The secret the Downloader signs people in with. |
+| `DOWNLOADER_S3_SECRET` | None | Always | The Downloader's key to the storage for its zips. |
+| `DATA_DIR` | None | Always | Where the database, search index and certificates are kept. Use a local disk. |
+| `OCFL_DIR` | None | Always | Where your repository is kept. |
+| `DOWNLOADS_DIR` | None | Always | Where the Downloader's zips are kept. |
+| `OPENSEARCH_HEAP` | `1g` | No | OpenSearch's memory for its own use. Set it to about half of what you can give OpenSearch. |
+
+## The Downloader's settings
+
+These go in `downloader.env`. See [Downloader](/configure/downloader/). `compose.yaml` sets the rest of
+[the Downloader's own settings](https://downloader.crate-works.org/self-hosting/).
+
+| Variable | Default | Required | What it sets |
+| --- | --- | --- | --- |
+| `SESSION_SECRET` | None | Always | A secret of at least 32 characters. |
+| `EMAIL_FROM` | None | Always | The sender of the emails. |
+| `SMTP_URL` | None | Always | The [server](/configure/downloader/#email) that sends the emails. |
+| `SENTRY_DSN` | None | No | Where to report errors, if you use Sentry. |
+
+## Outside production
+
+When you run the code directly, `NODE_ENV` is `development` unless you set it. These then differ:
+
+| Variable | Default in development |
+| --- | --- |
+| `DATABASE_URL` | `postgresql://huexolotl:huexolotl@localhost:5432/huexolotl` |
+| `OPENSEARCH_URL` | `http://localhost:9200` |
+| `OCFL_ROOT` | `storage/ocfl` |
+| `HUEXOLOTL_HOST` | `localhost` |
+| `LOG_LEVEL` | `debug` |
+| `OIDC_ISSUER` | `http://localhost:8080` |
+| `OIDC_SIGNING_KEYS`, `OIDC_COOKIE_KEYS` | New keys at each start, which sign everyone out |
+| `ADMIN_ORIGIN` | `http://admin.localhost:8080` |
+
+URLs can also start with `http` there. If you run the code directly with `NODE_ENV=production`, `OCFL_ROOT` is always
+required and `HUEXOLOTL_HOST` is `localhost`.
+
+`NODE_ENV=test` is for huexolotl's own tests. It uses a database called `huexolotl_test` and a search index called
+`entities_test`, and logs nothing.

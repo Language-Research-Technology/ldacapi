@@ -41,13 +41,13 @@ OPEN_LICENSES=https://creativecommons.org/licenses/by/4.0/
 - `localhost` means the container itself, not its host.
 
 People can't sign in, and there are no admin pages, until you set up
-[sign-in](https://github.com/crate-works/huexolotl#sign-in). It needs signing keys, which this adds to the file:
+[sign-in](/configure/sign-in/). It needs signing keys, which this adds to the file:
 
 ```sh
 docker run --rm ghcr.io/crate-works/huexolotl:main pnpm -s generate-keys >> huexolotl.env
 ```
 
-The README lists [every setting](https://github.com/crate-works/huexolotl#configuration).
+See [every setting](/reference/environment-variables/).
 
 ## Prepare the storage
 

@@ -1,0 +1,81 @@
+---
+title: Downloader
+description: Set up the Downloader, its storage and its email, and know its limits.
+sidebar:
+  order: 4
+---
+
+The [Downloader](https://downloader.crate-works.org) lets people who have signed in pick files from across your
+collections. It puts the files in one zip and emails them a link to it. People get only the files their licences allow.
+
+The Docker Compose setup includes it, at `https://downloader.<DOMAIN>`.
+
+## Set it up
+
+You need [sign-in](/configure/sign-in/), with an identity provider that supplies people's email addresses, and an SMTP
+server to send email through.
+
+1. Point the DNS for `downloader.<DOMAIN>` at your host.
+
+2. Choose where to keep the zips, and create two directories there. A network drive (NFS) works:
+
+   ```sh
+   sudo install -d -o 1000 -g 1000 /mnt/huexolotl/downloads/{buckets,meta}
+   ```
+
+3. In `.env`, set that location and two secrets. Make each secret with `openssl rand -hex 32`:
+
+   ```dotenv
+   DOWNLOADS_DIR=/mnt/huexolotl/downloads
+   DOWNLOADER_CLIENT_SECRET=your-first-secret
+   DOWNLOADER_S3_SECRET=your-second-secret
+   ```
+
+4. Copy `downloader.env.example` to `downloader.env`, then set another secret and [the email settings](#email) in it:
+
+   ```dotenv
+   SESSION_SECRET=your-third-secret
+   EMAIL_FROM=downloads@example.org
+   SMTP_URL=smtp://user:pass@relay.example.org:587
+   ```
+
+5. Keep the secrets private, and start it:
+
+   ```sh
+   chmod 600 .env downloader.env
+   docker compose up -d
+   ```
+
+## Storage
+
+Each link works for 24 hours. The zip is deleted a day after that, so allow enough space for two days of downloads.
+
+The zips are kept on your own disk, by a small storage server called
+[versitygw](https://github.com/versity/versitygw) that speaks the same language as Amazon S3. Nobody can read a zip without
+the link to it. Anyone who has the link can, so people should treat it as private.
+
+## Email
+
+`EMAIL_FROM` is the sender's address. `SMTP_URL` is the server that sends the email:
+
+- Start it with `smtp://` for a server that uses STARTTLS, usually on port 587.
+- Start it with `smtps://` for one that uses TLS from the start, usually on port 465.
+- Leave out `user:pass@` if the server accepts email from your host without a password.
+- Replace special characters in the username or password with their percent codes, such as `%40` for `@`.
+
+## Limits
+
+- **People sign in again after 15 minutes.** It usually takes one click.
+- **Restricted files must start within 15 minutes.** A download uses the sign-in it began with. If it is still going after
+  15 minutes and reaches a file that isn't under an open licence, it stops, and the person gets no zip. Suggest that they
+  choose fewer files at a time.
+- **One unreadable file stops the whole download.** The person may not get an email about it.
+- **Restarting the Downloader loses any download in progress.** The person has to ask for it again.
+- **A zip can be up to about 625 GiB.**
+
+## Running it another way
+
+To run the Downloader without the Docker Compose setup, follow
+[its own guide](https://downloader.crate-works.org/self-hosting/). Set its `ROCRATE_API_BASE_URL` to
+`https://<DOMAIN>/api` and its `OIDC_ISSUER` to `https://<DOMAIN>`. Then [add it as an app](/configure/sign-in/#add-an-app)
+with a `client_secret`, and its own address followed by `/api/auth/callback` as the redirect URI.

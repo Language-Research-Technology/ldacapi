@@ -23,6 +23,8 @@ export default defineConfig({
       sidebar: [
         { label: 'Introduction', items: [{ autogenerate: { directory: 'introduction' } }] },
         { label: 'Install', items: [{ autogenerate: { directory: 'install' } }] },
+        { label: 'Configure', items: [{ autogenerate: { directory: 'configure' } }] },
+        { label: 'Reference', items: [{ autogenerate: { directory: 'reference' } }] },
       ],
     }),
   ],

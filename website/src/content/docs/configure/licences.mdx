@@ -1,0 +1,82 @@
+---
+title: Licences and access
+description: Choose which licences are open, and where huexolotl looks up who holds the others.
+sidebar:
+  order: 1
+---
+
+Everything in your repository is covered by two licences, which your crates set:
+
+- **The metadata licence** decides who can read the full description of an item.
+- **The content licence** decides who can read its files.
+
+[Preparing your crates](/introduction/preparing-your-crates/#set-the-licences) explains where each one goes. You configure
+which licences are open, what to do when a crate has none, and how people get access to the rest.
+
+Set these in `huexolotl.env`, next to your `compose.yaml`, then run `docker compose up -d` there to apply them. Don't put
+quotes around the values.
+
+## Choose the open licences
+
+Anyone can read what an open licence covers, without signing in. List the ids of your open licences in `OPEN_LICENSES`,
+separated by commas:
+
+```dotenv
+OPEN_LICENSES=https://creativecommons.org/licenses/by/4.0/,https://creativecommons.org/licenses/by-nc/4.0/
+```
+
+huexolotl won't start without at least one. Each id must match the one in your crates exactly, including `https` and any
+slash at the end.
+
+A change decides who can read what as soon as huexolotl restarts. The labels that tell people whether an item is open are
+stored in the indexes, so also choose **Reindex all** on the [admin pages](/configure/admin-pages/).
+
+## Set default licences
+
+A crate without both licences fails to index, unless you set a default for the missing one:
+
+```dotenv
+DEFAULT_METADATA_LICENSE=https://creativecommons.org/licenses/by/4.0/
+DEFAULT_LICENSE=https://example.org/licences/members-only
+DEFAULT_LICENSE_NAME=Members only
+```
+
+- `DEFAULT_METADATA_LICENSE` is for crates with no metadata licence. Many crates have none, so you will probably need it.
+- `DEFAULT_LICENSE` is for crates whose root entity has no content licence.
+- `DEFAULT_LICENSE_NAME` is what people see for `DEFAULT_LICENSE` when they narrow a search by licence, unless the crate
+  names it. You must set it if you set `DEFAULT_LICENSE`.
+
+A default can be an open licence or a restricted one. After changing a default, choose **Reindex all** on the admin pages.
+
+## Give people access to the other licences
+
+For any licence that isn't open, a person must [sign in](/configure/sign-in/) and hold an entitlement to it: a record
+that they have been granted that licence. huexolotl looks entitlements up in [REMS](https://github.com/CSCfi/rems), where
+people apply for access and your staff approve them.
+
+1. In REMS, create a resource for each licence. Its id must be the licence's id, exactly as in your crates.
+2. Choose a REMS user that can read other people's entitlements, and create an API key for it.
+3. Tell huexolotl how to reach REMS, and where people apply:
+
+   ```dotenv
+   REMS_ENDPOINT=https://rems.example.org/api
+   REMS_USER=huexolotl
+   REMS_KEY=your-api-key
+   ENROLLMENT_URL=https://rems.example.org/apply-for?resource={licenseId}
+   ```
+
+`ENROLLMENT_URL` gives people a link to apply for a licence they don't hold. huexolotl replaces `{licenseId}` with the
+licence's id. Without `ENROLLMENT_URL`, people get no link.
+
+REMS must know people by the same id as huexolotl does: the `sub` your identity provider gives them. Connect both to the
+same provider, and check that it gives both the same `sub` for a person.
+
+If you don't set up REMS, people can read only what is under an open licence. The same happens while REMS can't be
+reached: huexolotl logs the error and refuses everything else until it recovers.
+
+## Calling the API yourself
+
+A refused request gets a 401 if it isn't signed in, and a 403 if it is. The link to apply isn't in that error, but in the
+`access` object of each entity the API returns. arocapi, which provides the API, explains
+[how it decides access](https://arocapi.crate-works.org/concepts/licences/#deciding-access) and
+[where the links appear](https://arocapi.crate-works.org/concepts/licences/#authorisation-urls).
