@@ -18,4 +18,3 @@ allowBuilds:
   "@parcel/watcher": false
 minimumReleaseAgeExclude:
   - arocapi@5.0.0-beta.17
-  - "@ocfl/ocfl-fs@1.0.0"

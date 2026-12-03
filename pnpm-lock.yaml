@@ -208,8 +208,8 @@ importers:
         specifier: ^12.0.1
         version: 12.0.1
       '@ocfl/ocfl-fs':
-        specifier: 1.0.0
-        version: 1.0.0
+        specifier: 1.0.1
+        version: 1.0.1
       '@opensearch-project/opensearch':
         specifier: ^3.10.0
         version: 3.10.0
@@ -221,7 +221,7 @@ importers:
         version: 7.10.1(prisma@7.10.1(@types/node@26.6.11)(@types/react@19.3.3)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2)
       arocapi:
         specifier: 5.0.0-beta.17
-        version: 5.0.0-beta.17(@fastify/swagger@9.9.5)(@ocfl/ocfl-fs@1.0.0)(@opensearch-project/opensearch@3.10.0)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@26.6.11)(@types/react@19.3.3)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2))(fastify@5.12.8)(openapi-types@12.1.3)
+        version: 5.0.0-beta.17(@fastify/swagger@9.9.5)(@ocfl/ocfl-fs@1.0.1)(@opensearch-project/opensearch@3.10.0)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@26.6.11)(@types/react@19.3.3)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2))(fastify@5.12.8)(openapi-types@12.1.3)
       eta:
         specifier: ^4.6.1
         version: 4.6.1
@@ -576,8 +576,8 @@ packages:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
 
-  '@ocfl/ocfl-fs@1.0.0':
-    resolution: {integrity: sha512-jWFwW5abOC7h//TnK2UVmzlxevgySMwbMzVqqsjf2tpKLWmn+0b4CKWPAVrnlZJKWQWltvs2WTu//vN8ZAptSQ==}
+  '@ocfl/ocfl-fs@1.0.1':
+    resolution: {integrity: sha512-rBq0XI0SKcKlR13nEG/29H24y+CL/Ca1Qlw/g2p73FiSf3uWQ4NEw2u8ck2HVkEz2jP9JuyKy63ogudgZf4ajQ==}
     engines: {node: '>=22.12.0'}
 
   '@opensearch-project/opensearch@3.10.0':
@@ -3376,7 +3376,7 @@ snapshots:
       '@tybys/wasm-util': 0.10.5
     optional: true
 
-  '@ocfl/ocfl-fs@1.0.0': {}
+  '@ocfl/ocfl-fs@1.0.1': {}
 
   '@opensearch-project/opensearch@3.10.0':
     dependencies:
@@ -4186,7 +4186,7 @@ snapshots:
 
   argue-cli@3.2.1: {}
 
-  arocapi@5.0.0-beta.17(@fastify/swagger@9.9.5)(@ocfl/ocfl-fs@1.0.0)(@opensearch-project/opensearch@3.10.0)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@26.6.11)(@types/react@19.3.3)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2))(fastify@5.12.8)(openapi-types@12.1.3):
+  arocapi@5.0.0-beta.17(@fastify/swagger@9.9.5)(@ocfl/ocfl-fs@1.0.1)(@opensearch-project/opensearch@3.10.0)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@26.6.11)(@types/react@19.3.3)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2))(fastify@5.12.8)(openapi-types@12.1.3):
     dependencies:
       '@fastify/sensible': 6.0.8
       '@prisma/client': 7.10.1(prisma@7.10.1(@types/node@26.6.11)(@types/react@19.3.3)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2)
@@ -4195,7 +4195,7 @@ snapshots:
       fastify-type-provider-zod: 7.0.0(@fastify/swagger@9.9.5)(fastify@5.12.8)(openapi-types@12.1.3)(zod@4.6.7)
       zod: 4.6.7
     optionalDependencies:
-      '@ocfl/ocfl-fs': 1.0.0
+      '@ocfl/ocfl-fs': 1.0.1
       '@opensearch-project/opensearch': 3.10.0
     transitivePeerDependencies:
       - '@fastify/swagger'

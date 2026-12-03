@@ -56,7 +56,7 @@
     "@fastify/sensible": "^6.0.8",
     "@fastify/static": "^11.0.0",
     "@fastify/view": "^12.0.1",
-    "@ocfl/ocfl-fs": "1.0.0",
+    "@ocfl/ocfl-fs": "1.0.1",
     "@opensearch-project/opensearch": "^3.10.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
