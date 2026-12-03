@@ -1,5 +1,5 @@
 import type { Client } from '@opensearch-project/opensearch';
-import type { FieldDeclarations, SearchDocument } from 'arocapi';
+import type { FacetBucket, FieldDeclarations, SearchDocument } from 'arocapi';
 import { OpenSearchBackend } from 'arocapi/search/opensearch';
 import { config } from './configuration.ts';
 
@@ -9,36 +9,49 @@ const fields = {
   text: { type: 'text', label: 'Text', advanced: true },
   entityType: { type: 'keyword', label: 'Entity Type', filter: true },
   recordType: { type: 'keyword', label: 'Record Type', facet: true },
-  inLanguage: { type: 'keyword', label: 'Language', advanced: true, facet: true },
-  communicationMode: { type: 'keyword', label: 'Communication Mode', facet: true },
-  linguisticGenre: { type: 'keyword', label: 'Linguistic Genre', facet: true },
-  annotationType: { type: 'keyword', label: 'Annotation Type', facet: true },
+  inLanguage: { type: 'labelled', label: 'Language', basic: true, weight: 1, advanced: true, facet: true },
+  communicationMode: { type: 'labelled', label: 'Communication Mode', facet: true },
+  linguisticGenre: { type: 'labelled', label: 'Linguistic Genre', facet: true },
+  annotationType: { type: 'labelled', label: 'Annotation Type', facet: true },
   encodingFormat: { type: 'keyword', label: 'File Format', facet: true },
-  rootCollection: { type: 'keyword', label: 'Collection', facet: true },
-  memberOf: { type: 'keyword', label: 'Member Of', facet: true },
-  license: { type: 'keyword', label: 'License', facet: true },
+  rootCollection: { type: 'labelled', label: 'Collection', facet: true },
+  subCollection: { type: 'labelled', label: 'Sub-Collection', facet: true },
+  memberOf: { type: 'keyword', label: 'Member Of', filter: true },
+  license: { type: 'labelled', label: 'Licence', facet: true },
   datePublished: { type: 'date', label: 'Date Published', filter: true, sort: true },
-  dateCreated: { type: 'date', label: 'Date Created', filter: true },
+  dateCreated: { type: 'date', label: 'Date Created', filter: true, sort: true },
   temporalCoverage: { type: 'date', label: 'Temporal Coverage', filter: true },
   location: { type: 'geo' },
 } as const satisfies FieldDeclarations;
 
 export type Document = SearchDocument<typeof fields>;
 
-export const createSearchBackend = (client: Client) => OpenSearchBackend({ client, fields, indexName: config.search.entityIndex });
+/** A facet value labelled by itself, as a crate-local entity or a string is indexed, has no label */
+const withoutOwnLabel = (bucket: FacetBucket): FacetBucket => (bucket.label === bucket.name ? { name: bucket.name, count: bucket.count } : bucket);
+
+export const createSearchBackend = (client: Client) => {
+  const backend = OpenSearchBackend({
+    client,
+    fields,
+    indexName: config.search.entityIndex,
+    indexSettings: { auto_expand_replicas: '0-1', max_result_window: 100000 },
+    facetSize: { default: 20, max: 1000 },
+  });
+  return {
+    ...backend,
+    search: async (...args: Parameters<typeof backend.search>) => {
+      const { facets, ...result } = await backend.search(...args);
+      // OpenSearch always returns facets
+      const buckets = Object.entries(facets as Record<string, FacetBucket[]>);
+      return { ...result, facets: Object.fromEntries(buckets.map(([name, values]) => [name, values.map(withoutOwnLabel)])) };
+    },
+  };
+};
 
 export type SearchBackend = ReturnType<typeof createSearchBackend>;
 
-/** Creates the search index if it is missing, as each worker does on starting. arocapi creates it with its mapping only, so a template supplies our settings */
-export async function prepareSearchIndex(client: Client, search: SearchBackend) {
-  const name = config.search.entityIndex;
-  await client.indices.putIndexTemplate({
-    name,
-    body: {
-      index_patterns: [name],
-      template: { settings: { index: { auto_expand_replicas: '0-1', max_result_window: 100000 } } },
-    },
-  });
+/** Creates the search index if it is missing, as each worker does on starting */
+export async function prepareSearchIndex(search: SearchBackend) {
   try {
     await search.createIndex();
   } catch (error) {

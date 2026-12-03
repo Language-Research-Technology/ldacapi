@@ -110,6 +110,7 @@ export function loadConfig(processEnv: Env) {
       ENTITY_INDEX: z.string().default(nodeEnv === 'test' ? 'entities_test' : 'entities'),
       OPEN_LICENSES: openLicenses,
       DEFAULT_LICENSE: optional,
+      DEFAULT_LICENSE_NAME: optional,
       DEFAULT_METADATA_LICENSE: optional,
       REMS_USER: optional,
       REMS_KEY: optional,
@@ -136,6 +137,10 @@ export function loadConfig(processEnv: Env) {
         OIDC_COOKIE_KEYS,
         ...rest
       } = env;
+      if (rest.DEFAULT_LICENSE && !rest.DEFAULT_LICENSE_NAME) {
+        ctx.addIssue({ code: 'custom', path: ['DEFAULT_LICENSE_NAME'], message: 'Required when DEFAULT_LICENSE is set' });
+        return z.NEVER;
+      }
       if (!OIDC_UPSTREAM_ISSUER) {
         return { ...rest, auth: undefined };
       }
@@ -180,6 +185,7 @@ export function loadConfig(processEnv: Env) {
       root: resolve(env.OCFL_ROOT),
     },
     defaultLicense: env.DEFAULT_LICENSE,
+    defaultLicenseName: env.DEFAULT_LICENSE_NAME,
     defaultMetadataLicense: env.DEFAULT_METADATA_LICENSE,
     openLicenses: env.OPEN_LICENSES,
     prefix,

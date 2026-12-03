@@ -32,7 +32,6 @@ export async function createScratchIndexes(
   const drop = async () => {
     await admin.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`);
     await deleteSearchIndex(opensearch, scratchIndex);
-    await opensearch.indices.deleteIndexTemplate({ name: scratchIndex }).catch(() => {});
     await Promise.all([admin.$disconnect(), opensearch.close()]);
   };
 

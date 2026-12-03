@@ -3,16 +3,24 @@ import { ROCrate } from 'ro-crate';
 import { describe, expect, it } from 'vitest';
 import { type Crate, collection, crate, fileDescribedButNotHeld, licence, object, type Part, person } from '../../test/crate-builder.ts';
 import { entityId, isAbsoluteIri } from '../repository/entity-id.ts';
-import { type DeriveFacts, derive } from './derive.ts';
+import { type DeriveFacts, derive, type ParentCrate } from './derive.ts';
 
 const ROOT = 'arcp://name,derive';
 const CC_BY = 'https://creativecommons.org/licenses/by/4.0/';
 const RESTRICTED = 'https://example.org/licenses/restricted';
 const SPOKEN = 'https://w3id.org/ldac/terms#SpokenLanguage';
+const OTHER_LICENCE = 'https://example.org/licenses/other';
+
+/** A facet value labelled by itself, as any but an entity with an absolute IRI as its id is */
+const unlabelled = (value: string) => ({ value, label: value });
+
+/** A collection's crate above the crate */
+const above = (id: string, name?: string): ParentCrate => ({ id, name, collection: true });
 
 const facts: DeriveFacts = {
   parentCrates: [],
   defaultLicense: '',
+  defaultLicenseName: '',
   defaultMetadataLicense: '',
   isOpenLicence: (id) => id === CC_BY,
   heldFiles: new Map(),
@@ -186,11 +194,11 @@ describe('derivation', () => {
     ]);
 
     it('is the top collection found from the parent crates, for collections, objects and files', async () => {
-      const derivation = await derived(built, { parentCrates: [TOP] });
+      const derivation = await derived(built, { parentCrates: [above(TOP, 'Top')] });
 
       for (const id of [ROOT, `${ROOT}/object`, `${ROOT}/a.txt`]) {
         const { row, document } = derivation.entities.find((entity) => entity.row.id === id) ?? {};
-        expect([row?.rootCollection, document?.rootCollection]).toEqual([TOP, TOP]);
+        expect([row?.rootCollection, document?.rootCollection]).toEqual([TOP, { value: TOP, label: 'Top' }]);
       }
     });
 
@@ -202,10 +210,103 @@ describe('derivation', () => {
     });
 
     it('is null for people, organisations and software', async () => {
-      const derivation = await derived(built, { parentCrates: [TOP] });
+      const derivation = await derived(built, { parentCrates: [above(TOP)] });
 
       const unplaced = derivation.entities.filter(({ row }) => ['#alice', '#acme', '#tool'].some((id) => row.id === `${ROOT}/${id}`));
       expect(unplaced.map(({ row }) => row.rootCollection)).toEqual([null, null, null]);
+    });
+  });
+
+  describe('rule 5a, sub-collection', () => {
+    const TOP = 'arcp://name,top';
+    const A = 'arcp://name,a';
+    const subCollectionOf = async (built: Crate, id: string, given: Partial<DeriveFacts> = {}) => (await entityOf(built, id, given)).document.subCollection;
+
+    it('is the crate root, named by it, for what is below it, when the crate is directly under the top collection', async () => {
+      const built = crate(collection(ROOT, { name: 'Root', memberOf: TOP }), [object(`${ROOT}/object`, { memberOf: ROOT })]);
+
+      expect(await subCollectionOf(built, `${ROOT}/object`, { parentCrates: [above(TOP)] })).toEqual({ value: ROOT, label: 'Root' });
+      expect(await subCollectionOf(built, ROOT, { parentCrates: [above(TOP)] })).toBeUndefined();
+    });
+
+    it('is a collection described in another crate, named there, for every entity of a crate below it', async () => {
+      const built = crate(collection(ROOT, { memberOf: A }), [object(`${ROOT}/object`, { memberOf: ROOT })]);
+      const given = { parentCrates: [above(A, 'Part A'), above(TOP)] };
+
+      for (const id of [ROOT, `${ROOT}/object`]) {
+        expect(await subCollectionOf(built, id, given)).toEqual({ value: A, label: 'Part A' });
+      }
+    });
+
+    it('is labelled with its id when its crate has no name', async () => {
+      const built = crate(collection(ROOT, { memberOf: A }));
+
+      expect(await subCollectionOf(built, ROOT, { parentCrates: [above(A), above(TOP)] })).toEqual(unlabelled(A));
+    });
+
+    it('is labelled with its id when it is named with an empty string', async () => {
+      const built = crate(collection(ROOT), [collection(`${ROOT}/a`, { name: '', memberOf: ROOT }), object(`${ROOT}/a/item`, { memberOf: `${ROOT}/a` })]);
+
+      expect(await subCollectionOf(built, `${ROOT}/a/item`)).toEqual(unlabelled(`${ROOT}/a`));
+    });
+
+    it('is found in the top collection’s own crate, by the first of several parents', async () => {
+      const built = crate(collection(ROOT), [
+        collection(`${ROOT}/a`, { name: 'Part A', memberOf: ROOT }),
+        collection(`${ROOT}/b`, { memberOf: ROOT }),
+        collection(`${ROOT}/a/c`, { 'pcdm:memberOf': [{ '@id': `${ROOT}/a` }, { '@id': `${ROOT}/b` }] }),
+        object(`${ROOT}/a/c/item`, { memberOf: `${ROOT}/a/c` }),
+      ]);
+
+      for (const id of [`${ROOT}/a/c`, `${ROOT}/a/c/item`]) {
+        expect(await subCollectionOf(built, id)).toEqual({ value: `${ROOT}/a`, label: 'Part A' });
+      }
+      expect(await subCollectionOf(built, `${ROOT}/a`)).toBeUndefined();
+    });
+
+    it('is none below an object directly under the top collection', async () => {
+      const built = crate(collection(ROOT), [object(`${ROOT}/object`, { memberOf: ROOT }), fileDescribedButNotHeld('a.txt', { isPartOf: `${ROOT}/object` })]);
+
+      expect(await subCollectionOf(built, `${ROOT}/a.txt`)).toBeUndefined();
+    });
+
+    it('is none when the parents go round in a circle, or stop short of the top collection', async () => {
+      const built = crate(collection(ROOT), [
+        collection(`${ROOT}/a`, { memberOf: `${ROOT}/b` }),
+        collection(`${ROOT}/b`, { memberOf: `${ROOT}/a` }),
+        object(`${ROOT}/orphan`),
+      ]);
+
+      expect(await subCollectionOf(built, `${ROOT}/a`)).toBeUndefined();
+      expect(await subCollectionOf(built, `${ROOT}/orphan`)).toBeUndefined();
+    });
+
+    it('is none below an object’s crate directly under the top collection', async () => {
+      const built = crate(collection(ROOT, { memberOf: A }), [object(`${ROOT}/object`, { memberOf: ROOT })]);
+      const given = { parentCrates: [{ id: A, name: 'Object A', collection: false }, above(TOP)] };
+
+      for (const id of [ROOT, `${ROOT}/object`]) {
+        expect(await subCollectionOf(built, id, given)).toBeUndefined();
+      }
+    });
+
+    it('is found by the first parent’s chain when the crate root has parents in several crates', async () => {
+      const B = 'arcp://name,b';
+      const built = crate(collection(ROOT, { 'pcdm:memberOf': [{ '@id': A }, { '@id': B }] }), [object(`${ROOT}/object`, { memberOf: ROOT })]);
+      const given = { parentCrates: [above(A, 'Part A'), above(TOP)] };
+
+      const derivation = await derived(built, given);
+
+      for (const id of [ROOT, `${ROOT}/object`]) {
+        expect(derivation.entities.find(({ row }) => row.id === id)?.document.subCollection).toEqual({ value: A, label: 'Part A' });
+      }
+      expect(derivation.warnings).toContainEqual({ msg: 'Several candidate parents; using the first', entityId: ROOT, parents: [A, B] });
+    });
+
+    it('is none for people, organisations and software', async () => {
+      const built = crate(collection(ROOT, { memberOf: A }), [person('#alice')]);
+
+      expect(await subCollectionOf(built, `${ROOT}/#alice`, { parentCrates: [above(A), above(TOP)] })).toBeUndefined();
     });
   });
 
@@ -278,7 +379,7 @@ describe('derivation', () => {
         person(ORCID, { name: 'Josiah' }),
       ]);
 
-      const [root, member] = await Promise.all([entityOf(built, ROOT, { parentCrates: [OTHER] }), entityOf(built, `${ROOT}/object`)]);
+      const [root, member] = await Promise.all([entityOf(built, ROOT, { parentCrates: [above(OTHER)] }), entityOf(built, `${ROOT}/object`)]);
 
       expect(virtualRoot(root)).toMatchObject({ 'pcdm:memberOf': [{ '@id': OTHER }] });
       expect(virtualRoot(member)).toMatchObject({ 'pcdm:memberOf': [{ '@id': ROOT }], author: [{ '@id': ORCID }] });
@@ -335,7 +436,62 @@ describe('derivation', () => {
 
       const { row, document } = await entityOf(built, `${ROOT}/a.txt`);
 
-      expect([row.contentLicenseId, document.license]).toEqual([RESTRICTED, RESTRICTED]);
+      expect([row.contentLicenseId, document.license]).toEqual([RESTRICTED, unlabelled(RESTRICTED)]);
+    });
+
+    it('ignores a licence that is neither a string nor a reference', async () => {
+      const built = crate(collection(ROOT, { licence: RESTRICTED }), [fileDescribedButNotHeld('a.txt', { license: 42, isPartOf: ROOT })]);
+
+      expect((await entityOf(built, `${ROOT}/a.txt`)).row.contentLicenseId).toBe(RESTRICTED);
+    });
+
+    it('is the entity’s own stated as a string', async () => {
+      const built = crate(collection(ROOT), [fileDescribedButNotHeld('a.txt', { license: RESTRICTED, isPartOf: ROOT })]);
+
+      expect((await entityOf(built, `${ROOT}/a.txt`)).row.contentLicenseId).toBe(RESTRICTED);
+    });
+
+    it("is labelled with the licence's name in the crate, or else its id", async () => {
+      const built = crate(collection(ROOT), [
+        fileDescribedButNotHeld('named.txt', { licence: RESTRICTED, isPartOf: ROOT }),
+        fileDescribedButNotHeld('unnamed.txt', { licence: OTHER_LICENCE, isPartOf: ROOT }),
+        licence(RESTRICTED, { name: 'Restricted' }),
+      ]);
+      const undescribed = built.metadata['@graph'].filter(({ '@id': id }) => id !== OTHER_LICENCE);
+
+      const derivation = await derived({ ...built, metadata: { ...built.metadata, '@graph': undescribed } });
+
+      const licences = Object.fromEntries(derivation.entities.map(({ row, document }) => [row.id, document.license]));
+      expect(licences[`${ROOT}/named.txt`]).toEqual({ value: RESTRICTED, label: 'Restricted' });
+      expect(licences[`${ROOT}/unnamed.txt`]).toEqual(unlabelled(OTHER_LICENCE));
+    });
+
+    it('is a crate-local licence’s name, or else its id under the crate root’s, labelled with its id', async () => {
+      const built = crate(collection(ROOT, { licence: '#license' }), [
+        fileDescribedButNotHeld('unnamed.txt', { licence: '#unnamed', isPartOf: ROOT }),
+        licence('#license', { name: 'Our Licence' }),
+        licence('#unnamed'),
+      ]);
+
+      const derivation = await derived(built);
+
+      const licences = Object.fromEntries(derivation.entities.map(({ row, document }) => [row.id, [row.contentLicenseId, document.license]]));
+      expect(licences[ROOT]).toEqual(['#license', unlabelled('Our Licence')]);
+      expect(licences[`${ROOT}/unnamed.txt`]).toEqual(['#unnamed', { value: `${ROOT}/#unnamed`, label: '#unnamed' }]);
+    });
+
+    it('is labelled with defaultLicenseName when it is the default described without a name', async () => {
+      const built = crate(collection(ROOT, { licence: RESTRICTED }), [licence(RESTRICTED, { description: 'No name' })]);
+      const facts = { defaultLicense: RESTRICTED, defaultLicenseName: 'Restricted' };
+
+      expect((await entityOf(built, ROOT, facts)).document.license).toEqual({ value: RESTRICTED, label: 'Restricted' });
+    });
+
+    it('is labelled with defaultLicenseName when it is the default, undescribed', async () => {
+      const built = crate(collection(ROOT, { licence: null }));
+      const facts = { defaultLicense: RESTRICTED, defaultLicenseName: 'Restricted' };
+
+      expect((await entityOf(built, ROOT, facts)).document.license).toEqual({ value: RESTRICTED, label: 'Restricted' });
     });
 
     it('is else the nearest ancestor’s in the crate, so an object without one inherits its collection’s', async () => {
@@ -407,7 +563,7 @@ describe('derivation', () => {
         object(`${ROOT}/bare`, { communicationMode: { '@id': SPOKEN } }),
       ]);
 
-      expect((await entityOf(built, `${ROOT}/prefixed`)).document.communicationMode).toEqual([SPOKEN]);
+      expect((await entityOf(built, `${ROOT}/prefixed`)).document.communicationMode).toEqual([unlabelled(SPOKEN)]);
       expect((await entityOf(built, `${ROOT}/bare`)).document.communicationMode).toEqual([]);
     });
 
@@ -546,7 +702,7 @@ describe('derivation', () => {
         fileDescribedButNotHeld('a.wav', { isPartOf: `${ROOT}/object`, encodingFormat: 'audio/wav' }),
       ]);
 
-      const found = await aggregates(built, { parentCrates: [PARENT, TOP] });
+      const found = await aggregates(built, { parentCrates: [above(PARENT), above(TOP)] });
 
       const below = { collections: 1, objects: 1, files: 1, language: ['Greek'], mediaType: ['audio/wav'] };
       expect(found[PARENT]).toEqual({ ...NOTHING, ...below, subCollections: 1 });
@@ -645,6 +801,7 @@ describe('derivation', () => {
       expect((await derived(crate(collection(ROOT, { name: 'Root' })))).name).toBe('Root');
       expect((await derived(crate(thing(ROOT, ['Dataset', 'RepositoryCollection'], 'Collection')))).name).toBeNull();
       expect((await derived(crate(thing(ROOT, ['Dataset', 'RepositoryCollection'], 'Collection', { name: 1984 })))).name).toBeNull();
+      expect((await derived(crate(collection(ROOT, { name: '' })))).name).toBeNull();
     });
 
     it('gives a file the crate holds a file row named by the end of its path, with its media type, size and place in the crate', async () => {
@@ -708,16 +865,15 @@ describe('derivation', () => {
         description: [],
         entityType: 'http://schema.org/MediaObject',
         recordType: 'File',
-        inLanguage: ['English'],
-        communicationMode: [SPOKEN],
-        linguisticGenre: ['Narrative'],
-        annotationType: ['Transcription'],
+        inLanguage: [unlabelled('English')],
+        communicationMode: [unlabelled(SPOKEN)],
+        linguisticGenre: [unlabelled('Narrative')],
+        annotationType: [unlabelled('Transcription')],
         encodingFormat: ['text/plain'],
-        rootCollection: ROOT,
+        rootCollection: unlabelled(ROOT),
         memberOf: ROOT,
-        license: CC_BY,
+        license: unlabelled(CC_BY),
         datePublished: '2001',
-        dateCreated: [],
         temporalCoverage: [],
         location: { lat: -27.47, lng: 153.02 },
       });
@@ -753,8 +909,39 @@ describe('derivation', () => {
       expect((await entityOf(bare, `${ROOT}/#alice`)).row.entityType).toBe('https://w3id.org/ldac/profile#Person');
     });
 
+    it('gives a crate-local entity without a name its id under the crate root’s, labelled with its id, so two crates’ are two values', async () => {
+      const { document } = await fileIn(textFile({ inLanguage: [{ '@id': '#lang' }, { '@id': '#lang1' }] }, [thing('#lang1', 'Language')]));
+
+      expect(document.inLanguage).toEqual([unlabelled('English'), { value: `${ROOT}/#lang1`, label: '#lang1' }]);
+    });
+
+    it('cuts a label short, and leaves out a value, longer than the search index holds', async () => {
+      const long = 'x'.repeat(8192);
+      const built = textFile({ inLanguage: [{ '@id': '#long' }, { '@id': 'https://example.org/long' }], 'ldac:linguisticGenre': long }, [
+        thing('#long', 'Language', undefined, { name: long }),
+        thing('https://example.org/long', 'Language', undefined, { name: long }),
+      ]);
+
+      const { document } = await fileIn(built);
+
+      expect(document.inLanguage).toEqual([{ value: 'https://example.org/long', label: 'x'.repeat(8191) }]);
+      expect(document.linguisticGenre).toEqual([]);
+    });
+
+    it('leaves out a collection or licence whose id is longer than the search index holds', async () => {
+      const longId = `https://example.org/${'x'.repeat(8192)}`;
+      const built = crate(collection(ROOT, { memberOf: longId, licence: longId }), [object(`${ROOT}/object`, { memberOf: ROOT })]);
+
+      const { document } = await entityOf(built, `${ROOT}/object`, { parentCrates: [above(longId)] });
+
+      expect(document).not.toHaveProperty('rootCollection');
+      expect(document).not.toHaveProperty('license');
+    });
+
     it('leaves out literals that aren’t text', async () => {
-      expect((await fileIn(textFile({ inLanguage: [42, { '@id': '#lang' }] }))).document.inLanguage).toEqual(['English']);
+      const { document } = await fileIn(textFile({ inLanguage: [42, { '@id': '#lang' }], encodingFormat: [42, 'text/plain'] }));
+
+      expect([document.inLanguage, document.encodingFormat]).toEqual([[unlabelled('English')], ['text/plain']]);
     });
 
     it('takes the first point it finds among the entity’s places', async () => {
@@ -768,10 +955,16 @@ describe('derivation', () => {
     });
 
     it('leaves out dates it can’t store', async () => {
-      const { document } = await fileIn(textFile({ datePublished: 'circa 1900', dateCreated: ['1901-02-03', 'unknown'], temporalCoverage: '1900/1910' }));
+      const { document } = await fileIn(textFile({ datePublished: 'circa 1900', dateCreated: ['unknown', '1901-02-03'], temporalCoverage: '1900/1910' }));
 
       expect(document).not.toHaveProperty('datePublished');
-      expect([document.dateCreated, document.temporalCoverage]).toEqual([['1901-02-03'], ['1900']]);
+      expect([document.dateCreated, document.temporalCoverage]).toEqual(['1901-02-03', ['1900']]);
+    });
+
+    it('takes the first date published and the earliest date created, as results sort on them', async () => {
+      const { document } = await fileIn(textFile({ datePublished: ['1890', '1880'], dateCreated: ['1950', '1901-02-03', '1900'] }));
+
+      expect([document.datePublished, document.dateCreated]).toEqual(['1890', '1900']);
     });
   });
 
@@ -963,7 +1156,7 @@ describe('derivation', () => {
     const FAMILY = 'arcp://name,top/family';
     const TOP = 'arcp://name,top';
     const LANGUAGE = `${FAMILY}/language`;
-    const parentCrates = [FAMILY, TOP];
+    const parentCrates = [above(FAMILY), above(TOP)];
 
     it.each([
       ['the top collection', collection(TOP), TOP, 'RepositoryCollection'],

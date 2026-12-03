@@ -117,12 +117,15 @@ export const ocflStorage = ({ crates, source }: { crates?: Crate[]; source?: (sc
 };
 
 /** The app over a new OCFL repository (see `ocflStorage`), everything emptied after the file's tests */
-export const ocflTestbed = (...crates: Crate[]) => {
+export const ocflTestbed = (...crates: Crate[]) => ocflTestbedWith({}, ...crates);
+
+/** `ocflTestbed`, with `env` set while configuration is read */
+export const ocflTestbedWith = (env: Record<string, string>, ...crates: Crate[]) => {
   const { ocflRoot } = ocflStorage({ crates });
   let started: Awaited<ReturnType<typeof buildTestApp>>;
 
   beforeAll(async () => {
-    started = await buildTestApp({ OCFL_ROOT: ocflRoot(), LOG_LEVEL: 'silent' }, { ocfl: true });
+    started = await buildTestApp({ ...env, OCFL_ROOT: ocflRoot(), LOG_LEVEL: 'silent' }, { ocfl: true });
   });
 
   afterAll(async () => {
@@ -130,6 +133,13 @@ export const ocflTestbed = (...crates: Crate[]) => {
     await started?.app.close();
     await started?.prisma.$disconnect();
   });
+
+  /** POSTs `body` to the search endpoint, expecting success */
+  const search = async (body: Record<string, unknown>) => {
+    const response = await started.app.inject({ method: 'POST', url: `${started.config.prefix}/search`, payload: body });
+    expect(response.statusCode).toBe(200);
+    return response.json();
+  };
 
   return {
     get started() {
@@ -153,11 +163,16 @@ export const ocflTestbed = (...crates: Crate[]) => {
       await started.workTheQueue();
     },
 
-    /** POSTs `body` to the search endpoint, expecting success */
-    async search(body: Record<string, unknown>) {
-      const response = await started.app.inject({ method: 'POST', url: `${started.config.prefix}/search`, payload: body });
-      expect(response.statusCode).toBe(200);
-      return response.json();
+    search,
+
+    /** What the app says search can do */
+    async capabilities() {
+      return (await started.app.inject({ method: 'GET', url: `${started.config.prefix}/capabilities` })).json().search;
+    },
+
+    /** The ids of the entities a search with `filters` and no query finds, sorted */
+    async ids(filters: Record<string, string[]>): Promise<string[]> {
+      return (await search({ query: '', filters })).entities.map(({ id }: { id: string }) => id).sort();
     },
   };
 };

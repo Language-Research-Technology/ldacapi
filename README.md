@@ -45,14 +45,17 @@ ldacapi adds what LDaCA needs on top (terms as in [GLOSSARY.md](GLOSSARY.md)):
   (one search document per entity) from the repository (`src/indexer/`). Jobs
   and each crate's index state are kept in Postgres. Both indexes can be
   rebuilt at any time (see [Indexing](#indexing)).
-- **Collections**: an entity's `rootCollection` is the top-level collection
-  it sits under, and is empty on a top-level collection
+- **Collections**: an entity's `rootCollection` is the top collection it sits
+  under, and is empty on a top collection
   ([membership](https://arocapi.crate-works.org/concepts/entities/#membership)).
   Indexing finds it by following `pcdm:memberOf` up through the parent crates in
   the repository, so a crate in a distributed collection gets the
-  distributed collection's root whatever order the crates are indexed in. If
-  a parent collection moves, reindex the crates under it: they keep the old
-  `rootCollection` until then.
+  distributed collection's root whatever order the crates are indexed in. Its
+  `subCollection`, the collection directly below the top collection, is found
+  the same way, following the first parent; the top collection and
+  anything directly under it have none. If a parent collection moves, reindex
+  the crates under it: they keep the old `rootCollection` and `subCollection`
+  until then.
 - **Aggregates**: Oni shows each entity's counts of the collections, objects
   and files below it, and the languages, communication modes and media types
   at or below it. Each index job stores what its crate adds to every entity
@@ -282,7 +285,7 @@ index waits for the running jobs to finish and runs alone. To run more, start
 more workers against the same database, search index and repository, such as
 `docker compose up -d --scale worker=3` in [production](#production-with-docker-compose).
 Each worker holds one crate's metadata in memory at a time, and remembers
-each crate's parent collection (ids only), so a parent crate is read once
+each crate's parent collection and name, so a parent crate is read once
 rather than once per crate under it. Node sets its heap limit from the
 machine's memory (about 2 GB on an 8 GB host); to set it yourself, give the
 worker `NODE_OPTIONS=--max-old-space-size=<MB>`.
@@ -292,12 +295,18 @@ worker `NODE_OPTIONS=--max-old-space-size=<MB>`.
 - There's no rebuild without a gap: "Reindex all" runs with the API up, so a
   crate drops out of the API while its job runs.
 - A change to the search fields needs a maintenance window: delete the search
-  index and index every crate again (see [Running it](#running-it)).
+  index and index every crate again (see [Running it](#running-it)). Labelled
+  facets and the Sub-Collection facet are such changes (see
+  [Labelled facets](#labelled-facets)).
 - Only the first 1,000,000 bytes of a `text/*` file are searchable; a file cut
   short is logged.
+- Only an entity's earliest `dateCreated` is indexed, so a date filter or sort
+  on it matches that date alone.
 - A changed parent crate leaves the crates under it stale (their
-  `rootCollection`, and what they add to the aggregates of the collections
-  above them) until they are reindexed.
+  `rootCollection` and `subCollection`, and what they add to the aggregates of
+  the collections above them) until they are reindexed. A renamed top
+  collection or sub-collection keeps its old name as the Collection or
+  Sub-Collection facet's label for the crates under it until then.
 - Entities' `Public` and `AuthorizationByApplication` labels, and which crate's
   copy of a shared entity wins, lag a change to `OPEN_LICENSES` until their
   crates are reindexed.
@@ -336,6 +345,7 @@ set.
 | `OPEN_LICENSES`                                            | none; always required                                 |
 | `DEFAULT_METADATA_LICENSE`                                 | none                                                  |
 | `DEFAULT_LICENSE`                                          | none                                                  |
+| `DEFAULT_LICENSE_NAME`                                     | none; required with `DEFAULT_LICENSE`                 |
 | `REMS_USER`, `REMS_KEY`, `REMS_ENDPOINT`, `ENROLLMENT_URL` | none                                                  |
 | `OIDC_UPSTREAM_ISSUER`                                     | none (sign-in is off)                                 |
 | `OIDC_UPSTREAM_CLIENT_ID`, `OIDC_UPSTREAM_CLIENT_SECRET`   | none                                                  |
@@ -365,6 +375,10 @@ metadata licence, and `DEFAULT_LICENSE` the root dataset's content licence,
 which every entity with none of its own or from a parent inherits. Most
 production crates have no metadata licence, so production needs
 `DEFAULT_METADATA_LICENSE`.
+
+The Licence facet labels a licence with its `name` in the crate, and
+`DEFAULT_LICENSE` with `DEFAULT_LICENSE_NAME`, which the API and worker refuse
+to start without when `DEFAULT_LICENSE` is set.
 
 `OPEN_LICENSES` lists the open licences, comma-separated: anyone may read
 what they cover, signed in or not, and the indexer labels entities under them
@@ -808,6 +822,19 @@ are set in `compose.yaml` and in the development `docker-compose.yml`; change
 each in both.
 
 ## Release notes
+
+### Labelled facets
+
+Facets for linked entities (Collection, Licence, Language, Communication Mode,
+Linguistic Genre, Annotation Type) give the entity's id as each value and its
+name as the label
+([ADR 0011](docs/adr/0011-facet-values-are-ids-with-labels.md)), Member Of is a
+filter rather than a facet, and basic search matches language names. A
+Sub-Collection facet narrows a top collection to one of the collections
+directly below it. This changes the search fields: delete the search index and
+index every crate again after upgrading, as in
+[The indexer redesign](#the-indexer-redesign). Set `DEFAULT_LICENSE_NAME`
+wherever `DEFAULT_LICENSE` is set.
 
 ### The indexer redesign
 

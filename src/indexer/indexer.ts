@@ -22,7 +22,7 @@ export type IndexerDeps = {
   repository: StorageRoot;
   opensearch: Client;
   search: SearchBackend;
-  licences: Pick<DeriveFacts, 'defaultLicense' | 'defaultMetadataLicense' | 'isOpenLicence'>;
+  licences: Pick<DeriveFacts, 'defaultLicense' | 'defaultLicenseName' | 'defaultMetadataLicense' | 'isOpenLicence'>;
 };
 
 export type WorkOptions = (
@@ -75,7 +75,7 @@ async function deleteEverything({ prisma, opensearch, search }: IndexerDeps, pro
   await prisma.$transaction([prisma.crateRecord.updateMany({ data: NOT_INDEXED }), prisma.indexJob.deleteMany({ where: { status: 'failed' } })]);
   progress.start('search index');
   await deleteSearchIndex(opensearch);
-  await prepareSearchIndex(opensearch, search);
+  await prepareSearchIndex(search);
   progress.start('aggregates');
   await prisma.aggregate.deleteMany();
   progress.start('database index');
@@ -207,7 +207,7 @@ export async function workTheQueue(deps: IndexerDeps, options: WorkOptions) {
       let job: Job | undefined;
       try {
         if (!ready) {
-          await prepareSearchIndex(deps.opensearch, search);
+          await prepareSearchIndex(search);
           ready = true;
         }
         if (unreleased) {

@@ -1,15 +1,19 @@
-import type { GeoPoint } from 'arocapi';
+import type { GeoPoint, LabelledValue } from 'arocapi';
 import { type Entity, type RawEntity, ROCrate, Utils } from 'ro-crate';
 import type { AccessControl } from '../access/access-control.ts';
 import type { EntityMeta } from '../entity-meta.ts';
 import { entityId, isAbsoluteIri } from '../repository/entity-id.ts';
 import type { Document } from '../search-backend.ts';
 
+/** A crate's root as the crates below it see it, and the collection it is a member of */
+export type ParentCrate = { id: string; name?: string | undefined; collection: boolean; parent?: string | undefined };
+
 /** What derivation needs besides the crate, looked up beforehand */
 export type DeriveFacts = {
   /** The collections above the crate's root, each a parent crate's root, nearest first: the last is its top collection */
-  parentCrates: readonly string[];
+  parentCrates: readonly ParentCrate[];
   defaultLicense: string;
+  defaultLicenseName: string;
   defaultMetadataLicense: string;
   isOpenLicence: (licenseId: string) => boolean;
   /** The size of each file the repository holds for the crate, by its path in the crate */
@@ -120,16 +124,58 @@ function recordType(entity: Entity): string | undefined {
 const classLabel = (uri: string) =>
   CLASS_LABELS[uri.replace(/^https:\/\/schema\.org\//, 'http://schema.org/')] ?? uri.slice(Math.max(uri.lastIndexOf('#'), uri.lastIndexOf('/')) + 1);
 
-/** Linked entities by name, falling back to their id; literals as they are */
-const labels = (entity: Entity, property: string) => {
-  const found = ((entity[property] ?? []) as unknown[]).map((value) => {
-    if (typeof value !== 'object' || value === null) {
-      return typeof value === 'string' ? value : undefined;
+/** A linked entity's name, falling back to its id; a literal as it is */
+function labelOf(value: unknown): string | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return typeof value === 'string' && value ? value : undefined;
+  }
+  const { name, '@id': id, '@value': literal } = value as { name?: unknown[]; '@id'?: string; '@value'?: unknown };
+  return [name?.[0], literal, id].find((v): v is string => typeof v === 'string' && v !== '');
+}
+
+const labels = (entity: Entity, property: string) => [...new Set(((entity[property] ?? []) as unknown[]).map(labelOf).filter((v) => v !== undefined))];
+
+/** The first non-empty string of an entity's names */
+const nameOf = (entity: unknown) =>
+  [(entity as { name?: unknown } | undefined)?.name ?? []].flat().find((name): name is string => typeof name === 'string' && name !== '');
+
+/** arocapi's MAX_EXACT_LENGTH, which it doesn't export */
+const MAX_LABELLED_LENGTH = 8191;
+
+/** `value` as the search index holds it: its label cut short to fit, or none if the value itself doesn't fit */
+const fitted = ({ value, label }: LabelledValue): LabelledValue | undefined =>
+  value.length > MAX_LABELLED_LENGTH ? undefined : { value, label: label.slice(0, MAX_LABELLED_LENGTH) };
+
+/**
+ * An entity as a facet value: one with an absolute IRI as its id is that id, labelled by its name; a crate-local one its
+ * name, labelled the same, so each crate's `#english` is one value, or if nameless its id under the crate root's
+ */
+function entityValue(crateId: string, id: string, name: string | undefined, namelessLabel = id): LabelledValue | undefined {
+  if (isAbsoluteIri(id)) {
+    return fitted({ value: id, label: name ?? namelessLabel });
+  }
+  return fitted(name ? { value: name, label: name } : { value: entityId(crateId, id), label: namelessLabel });
+}
+
+/** A facet value: a linked entity's (see `entityValue`), or a literal itself, labelled the same */
+function labelledValue(crateId: string, value: unknown): LabelledValue | undefined {
+  const id = linkId(value);
+  if (typeof id === 'string') {
+    return entityValue(crateId, id, nameOf(value));
+  }
+  const literal = labelOf(value);
+  return literal ? fitted({ value: literal, label: literal }) : undefined;
+}
+
+const labelled = (crateId: string, entity: Entity, property: string) => {
+  const found = new Map<string, LabelledValue>();
+  for (const value of (entity[property] ?? []) as unknown[]) {
+    const labelledAs = labelledValue(crateId, value);
+    if (labelledAs && !found.has(labelledAs.value)) {
+      found.set(labelledAs.value, labelledAs);
     }
-    const { name, '@id': id, '@value': literal } = value as { name?: unknown[]; '@id'?: string; '@value'?: unknown };
-    return [name?.[0], literal, id].find((v): v is string => typeof v === 'string');
-  });
-  return [...new Set(found.filter((v): v is string => !!v))];
+  }
+  return [...found.values()];
 };
 
 const DATE = /^\d{4}(-\d{2}(-\d{2}([Tt ]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})?)?)?)?$/;
@@ -223,6 +269,13 @@ export function parentCollection(crate: ROCrate): string | undefined {
   const [parent] = parentCandidates(crate.root).map((id) => entityId(crate.rootId, id));
   return parent && parent !== crate.rootId ? parent : undefined;
 }
+
+export const asParentCrate = (crate: ROCrate): ParentCrate => ({
+  id: crate.rootId,
+  name: nameOf(crate.root),
+  collection: recordType(crate.root) === 'RepositoryCollection',
+  parent: parentCollection(crate),
+});
 
 /** An entity as plain JSON-LD, every value but its id an array */
 function asArrays(entity: Entity): RawEntity {
@@ -367,7 +420,7 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
   }
   const idOf = (rawId: string) => entityId(crateId, rawId);
   const descriptorId = crate.descriptor['@id'];
-  const parentCrateIds = new Set(facts.parentCrates);
+  const parentCrates = new Map(facts.parentCrates.map((parent) => [parent.id, parent]));
   const warnings: Warning[] = [];
   const byId = new Map<string, Entity>();
   for (const entity of crate.entities()) {
@@ -375,7 +428,7 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
       continue;
     }
     const id = idOf(entity['@id']);
-    if (parentCrateIds.has(id)) {
+    if (parentCrates.has(id)) {
       const type = recordType(entity);
       if (type) {
         warnings.push({ msg: 'Describes a collection above it, which its own crate holds; left out', entityId: id, recordType: type });
@@ -385,11 +438,17 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
     byId.set(id, entity);
   }
 
-  const contentLicense = (entity: Entity) => {
-    const seen = new Set<Entity>();
-    for (let at: Entity | undefined = entity; at && !seen.has(at); at = byId.get(idOf(parentCandidates(at)[0] ?? ''))) {
+  /** Each entity's candidate parents, the first its parent */
+  const parentsOf = new Map([...byId].map(([id, entity]) => [id, parentCandidates(entity).map(idOf)]));
+  const parentIds = facts.parentCrates.map(({ id }) => id);
+  const aboveCrate = new Map(parentIds.map((id, i) => [id, parentIds[i + 1]]));
+  const parentOf = (id: string) => (byId.has(id) ? (parentsOf.get(id) as string[])[0] : aboveCrate.get(id));
+
+  const contentLicense = (id: string) => {
+    const seen = new Set<string>();
+    for (let at: string | undefined = id; at !== undefined && byId.has(at) && !seen.has(at); at = parentOf(at)) {
       seen.add(at);
-      const own = firstStringOrId(at.license);
+      const own = firstStringOrId((byId.get(at) as Entity).license);
       if (own) {
         return own;
       }
@@ -397,7 +456,39 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
     return crateLicense;
   };
 
-  const topCollection = facts.parentCrates.at(-1) ?? crateId;
+  const topCollection = parentIds.at(-1) ?? crateId;
+  const collectionName = (id: string) => nameOf(byId.get(id)) ?? parentCrates.get(id)?.name ?? id;
+  const isCollection = (id: string) => {
+    const entity = byId.get(id);
+    return entity ? recordType(entity) === 'RepositoryCollection' : (parentCrates.get(id) as ParentCrate).collection;
+  };
+  /** The collection directly below the top collection on each entity's chain of first parents, if the chain reaches it */
+  const belowTop = new Map<string, string | undefined>();
+  const belowTopOf = (id: string): string | undefined => {
+    if (!belowTop.has(id)) {
+      // Until found, so a cycle ends with none
+      belowTop.set(id, undefined);
+      const parent = parentOf(id);
+      belowTop.set(id, parent === topCollection ? id : parent && belowTopOf(parent));
+    }
+    return belowTop.get(id);
+  };
+  /** The collection directly below the top collection on the entity's chain of first parents, if not the entity itself */
+  const subCollectionOf = (id: string): LabelledValue | undefined => {
+    const at = belowTopOf(id);
+    if (!at || at === id || !isCollection(at)) {
+      return;
+    }
+    return fitted({ value: at, label: collectionName(at) });
+  };
+  const licenceValues = new Map<string, LabelledValue | undefined>();
+  const licenceValue = (licenseId: string) => {
+    if (!licenceValues.has(licenseId)) {
+      const namelessLabel = (licenseId === facts.defaultLicense && facts.defaultLicenseName) || licenseId;
+      licenceValues.set(licenseId, entityValue(crateId, licenseId, nameOf(crate.getEntity(licenseId)), namelessLabel));
+    }
+    return licenceValues.get(licenseId);
+  };
   const source = sourceOf(crate, crateLicense);
   const entities: DerivedEntity[] = [];
   const prefix = `${crateId}/`;
@@ -408,23 +499,29 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
     if (!type) {
       continue;
     }
-    const parents = parentCandidates(entity).map(idOf);
+    const parents = parentsOf.get(id) as string[];
     if (parents.length > 1) {
       warnings.push({ msg: 'Several candidate parents; using the first', entityId: id, parents });
     }
     const memberOf = parents[0] ?? null;
     const rootCollection = UNPLACED.has(type) || id === topCollection ? null : topCollection;
-    const contentLicenseId = contentLicense(entity);
+    const rootValue = rootCollection ? fitted({ value: rootCollection, label: collectionName(topCollection) }) : undefined;
+    const subCollection = rootCollection ? subCollectionOf(id) : undefined;
+    const contentLicenseId = contentLicense(id);
+    const licence = licenceValue(contentLicenseId);
     const accessControl: AccessControl = facts.isOpenLicence(contentLicenseId) ? 'Public' : 'AuthorizationByApplication';
     const entityType: string = crate.getContextDefinition(type) || PROFILES[type];
     const name = entity.name?.join('; ') || id;
     const [datePublished] = dates(entity, 'datePublished');
+    const [dateCreated] = dates(entity, 'dateCreated').sort();
     const point = location(entity);
-    const language = labels(entity, 'inLanguage');
-    const communicationMode = labels(entity, 'ldac:communicationMode');
+    const language = labelled(crateId, entity, 'inLanguage');
+    const communicationMode = labelled(crateId, entity, 'ldac:communicationMode');
     const mediaType = labels(entity, 'encodingFormat');
     if (!UNPLACED.has(type)) {
-      placed.push({ id, counted: COUNTED[type] as Counted, memberOf, values: { language, communicationMode, mediaType } });
+      // Oni shows the languages, and filters the Communication Mode facet on the modes
+      const values = { language: language.map(({ label }) => label), communicationMode: communicationMode.map(({ value }) => value), mediaType };
+      placed.push({ id, counted: COUNTED[type] as Counted, memberOf, values });
     }
     const cratePath = (id.startsWith(prefix) && crateRelativePath(id.slice(prefix.length))) || undefined;
     const heldSize = cratePath === undefined ? undefined : facts.heldFiles.get(cratePath);
@@ -463,14 +560,15 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
         recordType: classLabel(entityType),
         inLanguage: language,
         communicationMode,
-        linguisticGenre: labels(entity, 'ldac:linguisticGenre'),
-        annotationType: labels(entity, 'ldac:annotationType'),
+        linguisticGenre: labelled(crateId, entity, 'ldac:linguisticGenre'),
+        annotationType: labelled(crateId, entity, 'ldac:annotationType'),
         encodingFormat: mediaType,
-        ...(rootCollection && { rootCollection }),
+        ...(rootValue && { rootCollection: rootValue }),
+        ...(subCollection && { subCollection }),
         ...(memberOf && { memberOf }),
-        license: contentLicenseId,
+        ...(licence && { license: licence }),
         ...(datePublished && { datePublished }),
-        dateCreated: dates(entity, 'dateCreated'),
+        ...(dateCreated && { dateCreated }),
         temporalCoverage: dates(entity, 'temporalCoverage'),
         ...(point && { location: point }),
       },
@@ -482,10 +580,10 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
   }
   return {
     crateId,
-    name: firstStringOrId(crate.root.name) ?? null,
+    name: nameOf(crate.root) ?? null,
     openMetadata: facts.isOpenLicence(metadataLicense),
     entities,
-    aggregates: aggregates(placed, facts.parentCrates),
+    aggregates: aggregates(placed, aboveCrate),
     warnings,
   };
 }
@@ -505,8 +603,8 @@ type Totals = { counts: Record<Counted | 'subCollections', number>; lists: Recor
  * What the crate adds below each of its collections, objects and files, and below the ancestors it names outside
  * itself, following each entity's parent up through the parent crates
  */
-function aggregates(placed: Placed[], parentCrates: readonly string[]): Aggregate[] {
-  const parents = new Map<string, string | null>(parentCrates.map((id, i) => [id, parentCrates[i + 1] ?? null]));
+function aggregates(placed: Placed[], aboveCrate: ReadonlyMap<string, string | undefined>): Aggregate[] {
+  const parents = new Map<string, string | null | undefined>(aboveCrate);
   for (const { id, memberOf } of placed) {
     parents.set(id, memberOf);
   }
