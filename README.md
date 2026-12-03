@@ -669,17 +669,17 @@ root in the container is squashed. Otherwise `pnpm ocfl:init` fails with
 `EACCES: permission denied, open '/ocfl/ocfl_1.1.md'`. Serving and indexing only
 read, so a read-only mount works if you import crates elsewhere.
 
-Caddy's certificates, Postgres and OpenSearch keep their data in `data/`
-beside `compose.yaml`. OpenSearch runs as uid 1000 and can't fix its own
-directory's owner, so create it first.
+Caddy's certificates, Postgres and OpenSearch keep their data in `caddy`,
+`postgres` and `opensearch` in `DATA_DIR`, set in `.env`. OpenSearch
+runs as uid 1000 and can't fix its own directory's owner, so create it first.
 
 Copy `deploy/` to the host, then, in it, set it up:
 
 ```sh
-sudo install -d -o 1000 -g 1000 data/opensearch
+sudo install -d -o 1000 -g 1000 /opt/app/opensearch   # in DATA_DIR
 sudo install -d -o 1000 -g 1000 /mnt/ldacapi/ocfl   # OCFL_DIR, unless it exists already
 sudo install -d -o 1000 -g 1000 /mnt/ldacapi/downloads/{buckets,meta}   # DOWNLOADS_DIR
-cp .env.example .env                  # the hostnames, ACME_EMAIL, the secrets and OCFL_DIR
+cp .env.example .env                  # the hostnames, ACME_EMAIL, the secrets and the directories
 cp ldacapi.env.example ldacapi.env    # sign-in, admins, open licences and the API's other settings
 cp downloader.env.example downloader.env  # the Downloader's session secret, sender and SMTP server
 chmod 600 .env ldacapi.env downloader.env
@@ -737,7 +737,7 @@ install and when you upgrade, after taking a backup.
 OpenSearch is pinned to an exact version in both `deploy/compose.yaml` and the
 development `docker-compose.yml`, so bump the two together: its data directory
 can be upgraded but not downgraded. If it won't start after an upgrade, stop
-it, recreate `data/opensearch` as above, start it and rebuild the indexes with
+it, recreate `opensearch` as above, start it and rebuild the indexes with
 `docker compose run --rm api pnpm index --force`.
 
 ### Running it
