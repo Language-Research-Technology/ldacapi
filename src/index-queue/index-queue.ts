@@ -33,7 +33,10 @@ const isWithin = (id: string, crateId: string) => id === crateId || ancestorIds(
 /** Asks for the crate alone, or with `under`, for it and every crate under it */
 type Scope = { under?: boolean };
 
-export type CrateState = { id: string; name: string | null } & IndexState;
+/** What a crate's root is, known while the database index holds it */
+export type CrateType = 'collection' | 'object';
+
+export type CrateState = { id: string; name: string | null; type?: CrateType | undefined } & IndexState;
 
 /** How many of `crates` are in each state */
 export const countStates = (crates: CrateState[]) =>
@@ -42,6 +45,7 @@ export const countStates = (crates: CrateState[]) =>
 type StateRow = {
   id: string;
   name: string | null;
+  type: CrateType | null;
   state: StateName;
   indexedVersion: number;
   indexedAt: Date;
@@ -64,6 +68,10 @@ const stateRows = (where: Prisma.Sql) => Prisma.sql`
     active."startedAt", active.stage, active.done, active.total,
     failed.error, failed.stage AS "failedStage", failed."failedOn", failed."failedAt", failed.attempts,
     CASE
+      WHEN root."entityType" LIKE '%#Collection' THEN 'collection'
+      WHEN root."entityType" LIKE '%#Object' THEN 'object'
+    END AS type,
+    CASE
       WHEN active.kind = 'delete' THEN 'deleting'
       WHEN active.status = 'running' THEN 'indexing'
       WHEN active.status = 'waiting' THEN 'queued'
@@ -72,6 +80,7 @@ const stateRows = (where: Prisma.Sql) => Prisma.sql`
       ELSE 'not indexed'
     END AS state
   FROM crate
+  LEFT JOIN entity root ON root.id = crate.id
   LEFT JOIN LATERAL (
     SELECT kind, status, "startedAt", stage, done, total FROM index_job
     WHERE ("crateId" = crate.id OR "crateId" IS NULL) AND status IN ('running', 'waiting')
@@ -93,7 +102,7 @@ const indexState = (row: StateRow): IndexState => {
   }
 };
 
-const crateState = (row: StateRow): CrateState => ({ id: row.id, name: row.name, ...indexState(row) });
+const crateState = (row: StateRow): CrateState => ({ id: row.id, name: row.name, type: row.type ?? undefined, ...indexState(row) });
 
 type Failure = { crateId: string; error: string; stage: string | null; failedOn: string | null };
 

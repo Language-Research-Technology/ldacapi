@@ -527,8 +527,8 @@ pages also ends the session at our provider, ending on a signed-out page with a
 link to sign in again.
 
 The crates page shows each crate's index state. It can index, reindex or
-delete one crate's indexes, or a crate's and those of the crates under it (the
-"tree" actions): the listed crates whose id is the crate's id followed by `/`.
+delete one crate's indexes, or with its box ticked, a crate's and those of the
+crates under it: the listed crates whose id is the crate's id followed by `/`.
 It can also index or reindex every crate in the repository, which deletes the
 indexes of crates gone from it and fails a crate it can't read, or delete every
 index, which empties both indexes, discards the jobs waiting, clears every

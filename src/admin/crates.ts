@@ -1,4 +1,4 @@
-import type { CrateState, IndexQueue, StateName } from '../index-queue/index-queue.ts';
+import type { CrateState, CrateType, IndexQueue, StateName } from '../index-queue/index-queue.ts';
 import { ancestorIds, countStates, STATES } from '../index-queue/index-queue.ts';
 
 type Crate = CrateState & { label: string; children: Crate[] };
@@ -36,10 +36,22 @@ const buildTree = (states: CrateState[]) => {
   return sortTree(roots);
 };
 
-/** A form posting `crateId` (none for every crate), and with `under` the crates under it, to an action */
-type ActionForm = { action: 'index' | 'delete'; label: string; crateId?: string | undefined; force?: boolean; under?: boolean; confirm?: string };
+/** A button submitting its form to an action. `confirmUnder` replaces `confirm` when the crates under the crate are included */
+type ActionButton = { action: 'index' | 'delete'; label: string; force?: boolean; confirm?: string; confirmUnder?: string };
 
-type CrateRow = { id: string; label: string; state: StateName; detail?: string | undefined; actions: ActionForm[]; children: CrateRow[] };
+/** How many crates are under a crate, and how many of them are in each state but indexed */
+type Under = { count: string; unsettled: { state: StateName; count: number }[] };
+
+type CrateRow = {
+  id: string;
+  label: string;
+  type?: CrateType | undefined;
+  state: StateName;
+  detail?: string | undefined;
+  actions: ActionButton[];
+  under?: Under | undefined;
+  children: CrateRow[];
+};
 
 const counted = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
@@ -65,28 +77,44 @@ const detail = (crate: CrateState) => {
   }
 };
 
-const crateActions = (crate: Crate): ActionForm[] => [
-  { action: 'index', label: 'Index', crateId: crate.id },
-  { action: 'index', label: 'Reindex', crateId: crate.id, force: true },
-  { action: 'delete', label: 'Delete', crateId: crate.id, confirm: `Delete the indexes of ${crate.label}?` },
+const crateActions = ({ label }: Crate): ActionButton[] => [
+  { action: 'index', label: 'Index' },
+  { action: 'index', label: 'Reindex', force: true },
+  {
+    action: 'delete',
+    label: 'Delete',
+    confirm: `Delete the indexes of ${label}?`,
+    confirmUnder: `Delete the indexes of ${label} and the crates under it?`,
+  },
 ];
 
-const underActions = (crate: Crate): ActionForm[] => [
-  { action: 'index', label: 'Index tree', crateId: crate.id, under: true },
-  { action: 'index', label: 'Reindex tree', crateId: crate.id, force: true, under: true },
-  { action: 'delete', label: 'Delete tree', crateId: crate.id, under: true, confirm: `Delete the indexes of ${crate.label} and the crates under it?` },
-];
+const cratesUnder = (crate: Crate): Crate[] => crate.children.flatMap((child) => [child, ...cratesUnder(child)]);
+
+const stateCounts = (crates: CrateState[]) => {
+  const counts = countStates(crates);
+  return STATES.map((state) => ({ state, count: counts[state] }));
+};
+
+const under = (crate: Crate): Under => {
+  const crates = cratesUnder(crate);
+  return {
+    count: counted(crates.length, 'crate', 'crates'),
+    unsettled: stateCounts(crates).filter(({ state, count }) => state !== 'indexed' && count > 0),
+  };
+};
 
 const crateRow = (crate: Crate): CrateRow => ({
   id: crate.id,
   label: crate.label,
+  type: crate.type,
   state: crate.state,
   detail: detail(crate),
-  actions: [...crateActions(crate), ...(crate.children.length > 0 ? underActions(crate) : [])],
+  actions: crateActions(crate),
+  under: crate.children.length > 0 ? under(crate) : undefined,
   children: crate.children.map(crateRow),
 });
 
-const ALL_ACTIONS: ActionForm[] = [
+const ALL_ACTIONS: ActionButton[] = [
   { action: 'index', label: 'Index all' },
   { action: 'index', label: 'Reindex all', force: true },
   { action: 'delete', label: 'Delete all', confirm: 'Delete every index?' },
@@ -98,12 +126,12 @@ const failureDetail = ({ error, stage, failedAt }: NonNullable<Failure>) => `${e
 
 /** The crates as a tree, how many are in each state, a refresh while any is changing, and how deleting everything last failed */
 export const cratesPage = (crates: CrateState[], workerRunning: boolean, deleteEverythingFailure: Failure) => {
-  const counts = countStates(crates);
+  const counts = stateCounts(crates);
   return {
-    refresh: CHANGING.some((state) => counts[state] > 0) ? REFRESH_SECONDS : undefined,
+    refresh: counts.some(({ state, count }) => CHANGING.includes(state) && count > 0) ? REFRESH_SECONDS : undefined,
     workerRunning,
     deleteEverythingFailed: deleteEverythingFailure && failureDetail(deleteEverythingFailure),
-    counts: STATES.map((state) => ({ state, count: counts[state] })),
+    counts,
     actions: ALL_ACTIONS,
     crates: buildTree(crates).map(crateRow),
   };
