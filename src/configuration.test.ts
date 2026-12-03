@@ -8,7 +8,7 @@ import { generateCookieKey, generateSigningKey, publicJwks } from './oidc/keys.t
 const ONI = { client_id: 'oni', redirect_uris: ['https://oni.example.org/callback'] };
 const UPSTREAM = {
   OIDC_UPSTREAM_ISSUER: 'https://idp.example.org',
-  OIDC_UPSTREAM_CLIENT_ID: 'ldacapi',
+  OIDC_UPSTREAM_CLIENT_ID: 'huexolotl',
   OIDC_UPSTREAM_CLIENT_SECRET: 'secret',
   OIDC_CLIENTS: JSON.stringify([ONI]),
 };
@@ -18,7 +18,7 @@ const COOKIE_KEY = generateCookieKey();
 const KEYS = { OIDC_SIGNING_KEYS: JSON.stringify({ keys: [SIGNING_KEY] }), OIDC_COOKIE_KEYS: COOKIE_KEY };
 const PRODUCTION = {
   NODE_ENV: 'production',
-  DATABASE_URL: 'postgresql://prod/ldacapi',
+  DATABASE_URL: 'postgresql://prod/huexolotl',
   OPENSEARCH_URL: 'http://search:9200',
   OCFL_ROOT: '/data/ocfl',
 };
@@ -30,7 +30,7 @@ describe('loadConfig', () => {
     const config = load({});
 
     expect(config.isDev).toBe(true);
-    expect(config.databaseUrl).toBe('postgresql://ldacapi:ldacapi@localhost:5432/ldacapi');
+    expect(config.databaseUrl).toBe('postgresql://huexolotl:huexolotl@localhost:5432/huexolotl');
     expect(config.opensearchUrl).toBe('http://localhost:9200');
     expect(config.port).toBe(8080);
     expect(config.ocfl).toEqual({ root: resolve('storage/ocfl') });
@@ -39,13 +39,13 @@ describe('loadConfig', () => {
   it('uses the test database and index, and logs nothing, in test', () => {
     const config = load({ NODE_ENV: 'test' });
 
-    expect(config.databaseUrl).toBe('postgresql://ldacapi:ldacapi@localhost:5432/ldacapi_test');
+    expect(config.databaseUrl).toBe('postgresql://huexolotl:huexolotl@localhost:5432/huexolotl_test');
     expect(config.search.entityIndex).toBe('entities_test');
     expect(config.logLevel).toBe('silent');
   });
 
   it('reads values from the environment', () => {
-    const config = load({ LDACAPI_PORT: '9000', ENTITY_INDEX: 'other' });
+    const config = load({ HUEXOLOTL_PORT: '9000', ENTITY_INDEX: 'other' });
 
     expect(config.port).toBe(9000);
     expect(config.search.entityIndex).toBe('other');
@@ -78,7 +78,7 @@ describe('loadConfig', () => {
       issuer: 'https://api.example.org',
       audience: 'https://api.example.org/api',
       clients: [ONI],
-      upstream: { issuer: 'https://idp.example.org', clientId: 'ldacapi', clientSecret: 'secret' },
+      upstream: { issuer: 'https://idp.example.org', clientId: 'huexolotl', clientSecret: 'secret' },
       signingKeys: [SIGNING_KEY],
       cookieKeys: [COOKIE_KEY],
     });

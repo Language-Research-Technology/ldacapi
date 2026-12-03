@@ -20,14 +20,14 @@ let app: TestApp;
 let prisma: Awaited<ReturnType<typeof buildTestApp>>['prisma'];
 
 beforeAll(async () => {
-  const upstream = await startFakeUpstream({ clientId: 'ldacapi', clientSecret: 'secret' });
+  const upstream = await startFakeUpstream({ clientId: 'huexolotl', clientSecret: 'secret' });
   await upstream.close();
 
   ({ app, prisma } = await buildTestApp({
     OIDC_ISSUER: 'http://localhost:8080',
     OIDC_CLIENTS: JSON.stringify([{ client_id: 'oni', redirect_uris: ['http://localhost:5173/callback'] }]),
     OIDC_UPSTREAM_ISSUER: upstream.issuer,
-    OIDC_UPSTREAM_CLIENT_ID: 'ldacapi',
+    OIDC_UPSTREAM_CLIENT_ID: 'huexolotl',
     OIDC_UPSTREAM_CLIENT_SECRET: 'secret',
   }));
 });

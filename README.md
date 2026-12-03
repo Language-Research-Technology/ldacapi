@@ -1,4 +1,4 @@
-# ldacapi
+# huexolotl
 
 The [Language Data Commons of Australia](https://www.ldaca.edu.au/) (LDaCA)
 RO-Crate API. It serves RO-Crates over the
@@ -8,9 +8,9 @@ RO-Crate API. It serves RO-Crates over the
 ## How it fits together
 
 The API's routes (entities, files, search, RO-Crate metadata) come from
-[arocapi](https://github.com/crate-works/arocapi), which ldacapi mounts as a
+[arocapi](https://github.com/crate-works/arocapi), which huexolotl mounts as a
 Fastify plugin under `/api` (`src/app.ts`). Its
-[docs](https://arocapi.crate-works.org/) explain each part; ldacapi
+[docs](https://arocapi.crate-works.org/) explain each part; huexolotl
 configures them as follows:
 
 - **Storage backend, Content half**: arocapi's
@@ -35,7 +35,7 @@ configures them as follows:
   ([licence checks against an external authority](https://arocapi.crate-works.org/strategies/access/#licence-checks-against-an-external-authority));
   see [Licences](#licences) (`src/auth.ts`).
 
-ldacapi adds what LDaCA needs on top (terms as in [GLOSSARY.md](GLOSSARY.md)):
+huexolotl adds what LDaCA needs on top (terms as in [GLOSSARY.md](GLOSSARY.md)):
 
 - **OCFL repository**: each crate is one [OCFL](https://ocfl.io/) object on
   disk, imported with `pnpm crates:import` (`src/repository/`).
@@ -70,7 +70,7 @@ ldacapi adds what LDaCA needs on top (terms as in [GLOSSARY.md](GLOSSARY.md)):
   delete indexes (`src/admin/`,
   [ADR 0002](docs/adr/0002-server-rendered-admin-pages.md)).
 
-The ADRs linked here are ldacapi's own, in `docs/adr/`, not arocapi's.
+The ADRs linked here are huexolotl's own, in `docs/adr/`, not arocapi's.
 
 ## Getting started
 
@@ -83,14 +83,14 @@ pnpm bootstrap                # migrate the database, import test-data into OCFL
 pnpm dev
 ```
 
-| Service    | URL                                                   |
-| ---------- | ----------------------------------------------------- |
-| API        | <http://localhost:8080/api>                           |
-| Oni        | <http://localhost:3000>                               |
-| Admin      | <http://admin.localhost:8080/admin/>                  |
-| OpenSearch | <http://localhost:9200>                               |
-| Upstream   | <http://localhost:8090/default>                       |
-| Postgres   | `postgresql://ldacapi:ldacapi@localhost:5432/ldacapi` |
+| Service    | URL                                                         |
+| ---------- | ----------------------------------------------------------- |
+| API        | <http://localhost:8080/api>                                 |
+| Oni        | <http://localhost:3000>                                     |
+| Admin      | <http://admin.localhost:8080/admin/>                        |
+| OpenSearch | <http://localhost:9200>                                     |
+| Upstream   | <http://localhost:8090/default>                             |
+| Postgres   | `postgresql://huexolotl:huexolotl@localhost:5432/huexolotl` |
 
 Copy `.env.example` to `.env` before starting the API: it sets
 `OPEN_LICENSES`, which is required (see [Licences](#licences)), and turns
@@ -331,29 +331,29 @@ Configuration comes only from environment variables, validated at startup
 also read `.env` if it exists, without overriding variables that are already
 set.
 
-| Variable                                                   | Default                                               |
-| ---------------------------------------------------------- | ----------------------------------------------------- |
-| `NODE_ENV`                                                 | `development`                                         |
-| `DATABASE_URL`                                             | `postgresql://ldacapi:ldacapi@localhost:5432/ldacapi` |
-| `OPENSEARCH_URL`                                           | `http://localhost:9200`                               |
-| `OCFL_ROOT`                                                | `storage/ocfl`                                        |
-| `LDACAPI_PORT`                                             | `8080`                                                |
-| `LDACAPI_HOST`                                             | `localhost`                                           |
-| `LDACAPI_MAX_PARAM_LENGTH`                                 | `500`                                                 |
-| `LOG_LEVEL`                                                | `debug` in development, otherwise `info`              |
-| `ENTITY_INDEX`                                             | `entities`                                            |
-| `OPEN_LICENSES`                                            | none; always required                                 |
-| `DEFAULT_METADATA_LICENSE`                                 | none                                                  |
-| `DEFAULT_LICENSE`                                          | none                                                  |
-| `DEFAULT_LICENSE_NAME`                                     | none; required with `DEFAULT_LICENSE`                 |
-| `REMS_USER`, `REMS_KEY`, `REMS_ENDPOINT`, `ENROLLMENT_URL` | none                                                  |
-| `OIDC_UPSTREAM_ISSUER`                                     | none (sign-in is off)                                 |
-| `OIDC_UPSTREAM_CLIENT_ID`, `OIDC_UPSTREAM_CLIENT_SECRET`   | none                                                  |
-| `OIDC_ISSUER`                                              | `http://localhost:8080`                               |
-| `OIDC_CLIENTS`                                             | `[]`                                                  |
-| `OIDC_SIGNING_KEYS`, `OIDC_COOKIE_KEYS`                    | generated at each start outside production            |
-| `ADMIN_ORIGIN`                                             | `http://admin.localhost:8080` outside production      |
-| `ADMIN_USERS`                                              | none (nobody is an admin)                             |
+| Variable                                                   | Default                                                     |
+| ---------------------------------------------------------- | ----------------------------------------------------------- |
+| `NODE_ENV`                                                 | `development`                                               |
+| `DATABASE_URL`                                             | `postgresql://huexolotl:huexolotl@localhost:5432/huexolotl` |
+| `OPENSEARCH_URL`                                           | `http://localhost:9200`                                     |
+| `OCFL_ROOT`                                                | `storage/ocfl`                                              |
+| `HUEXOLOTL_PORT`                                           | `8080`                                                      |
+| `HUEXOLOTL_HOST`                                           | `localhost`                                                 |
+| `HUEXOLOTL_MAX_PARAM_LENGTH`                               | `500`                                                       |
+| `LOG_LEVEL`                                                | `debug` in development, otherwise `info`                    |
+| `ENTITY_INDEX`                                             | `entities`                                                  |
+| `OPEN_LICENSES`                                            | none; always required                                       |
+| `DEFAULT_METADATA_LICENSE`                                 | none                                                        |
+| `DEFAULT_LICENSE`                                          | none                                                        |
+| `DEFAULT_LICENSE_NAME`                                     | none; required with `DEFAULT_LICENSE`                       |
+| `REMS_USER`, `REMS_KEY`, `REMS_ENDPOINT`, `ENROLLMENT_URL` | none                                                        |
+| `OIDC_UPSTREAM_ISSUER`                                     | none (sign-in is off)                                       |
+| `OIDC_UPSTREAM_CLIENT_ID`, `OIDC_UPSTREAM_CLIENT_SECRET`   | none                                                        |
+| `OIDC_ISSUER`                                              | `http://localhost:8080`                                     |
+| `OIDC_CLIENTS`                                             | `[]`                                                        |
+| `OIDC_SIGNING_KEYS`, `OIDC_COOKIE_KEYS`                    | generated at each start outside production                  |
+| `ADMIN_ORIGIN`                                             | `http://admin.localhost:8080` outside production            |
+| `ADMIN_USERS`                                              | none (nobody is an admin)                                   |
 
 `OPEN_LICENSES` must always be set (see [Licences](#licences)). With
 `NODE_ENV=production`, `DATABASE_URL`, `OPENSEARCH_URL` and `OCFL_ROOT` also
@@ -505,7 +505,7 @@ with no path, such as `https://admin.example.org`, and must differ from
 `OIDC_ISSUER`. Crate files are served on the API's origin with their own
 content type. arocapi sandboxes them, except audio and video, but that rests
 on each response's headers, so a separate origin keeps any script a crate file
-does run away from admin (ldacapi's
+does run away from admin (huexolotl's
 [ADR 0002](docs/adr/0002-server-rendered-admin-pages.md)). It defaults to `http://admin.localhost:8080`
 outside production, which browsers resolve to this machine; in production it
 must be https. The admin pages are on only when sign-in is and `ADMIN_ORIGIN`
@@ -552,12 +552,12 @@ rebuilds it as you edit the templates.
 
 The `Dockerfile` builds the API's image: production dependencies only, the
 generated Prisma client and the admin pages' stylesheet. It sets
-`NODE_ENV=production` and `LDACAPI_HOST=0.0.0.0`, so the API listens on all
+`NODE_ENV=production` and `HUEXOLOTL_HOST=0.0.0.0`, so the API listens on all
 interfaces on port 8080, and its healthcheck requests `/api/capabilities` on
-`LDACAPI_PORT`. That check touches neither Postgres nor OpenSearch, so it
+`HUEXOLOTL_PORT`. That check touches neither Postgres nor OpenSearch, so it
 reports whether the API is serving, not whether they are up.
 
-CI publishes the image to `ghcr.io/language-research-technology/ldacapi` on
+CI publishes the image to `ghcr.io/crate-works/huexolotl` on
 every push to `main`, once lint, test and the image's smoke test pass. Each
 image is tagged `sha-<short>` with its commit, so you can pin or roll back a
 deployment, and `main` moves to the latest. Pull requests build and smoke-test
@@ -570,18 +570,18 @@ smoke test, then publishes the image tagged with the branch name
 build `main`. Old branch tags stay until you delete them from the package's
 page on GitHub.
 
-Put the API's configuration in an environment file, such as `ldacapi.env`, and
+Put the API's configuration in an environment file, such as `huexolotl.env`, and
 start it. Docker keeps quotes in an environment file's values, so don't quote
-them. Don't set `LDACAPI_HOST` there: the healthcheck requests `127.0.0.1`, so
+them. Don't set `HUEXOLOTL_HOST` there: the healthcheck requests `127.0.0.1`, so
 the API must keep listening on `0.0.0.0`.
 
 ```sh
-docker run -d --env-file ldacapi.env -p 8080:8080 --mount type=bind,src=/srv/ldacapi/ocfl,dst=/ocfl \
-  ghcr.io/language-research-technology/ldacapi:main
+docker run -d --env-file huexolotl.env -p 8080:8080 --mount type=bind,src=/srv/huexolotl/ocfl,dst=/ocfl \
+  ghcr.io/crate-works/huexolotl:main
 ```
 
-Below, `ldacapi` stands for the image, which you can also build yourself with
-`docker build -t ldacapi .`.
+Below, `huexolotl` stands for the image, which you can also build yourself with
+`docker build -t huexolotl .`.
 
 ### One-off commands
 
@@ -590,7 +590,7 @@ apply the migrations once from the new image, so several replicas never race
 to migrate:
 
 ```sh
-docker run --rm --env-file ldacapi.env --mount type=bind,src=/srv/ldacapi/ocfl,dst=/ocfl ldacapi pnpm db:deploy
+docker run --rm --env-file huexolotl.env --mount type=bind,src=/srv/huexolotl/ocfl,dst=/ocfl huexolotl pnpm db:deploy
 ```
 
 `pnpm ocfl:init` (which creates an empty OCFL repository; the API won't start
@@ -600,7 +600,7 @@ Prisma and the scripts load the whole [configuration](#configuration).
 `pnpm generate-keys` reads no configuration, so it needs no environment file:
 
 ```sh
-docker run --rm ldacapi pnpm generate-keys >> ldacapi.env
+docker run --rm huexolotl pnpm generate-keys >> huexolotl.env
 ```
 
 ### Storage
@@ -677,19 +677,19 @@ Copy `deploy/` to the host, then, in it, set it up:
 
 ```sh
 sudo install -d -o 1000 -g 1000 /opt/app/opensearch   # in DATA_DIR
-sudo install -d -o 1000 -g 1000 /mnt/ldacapi/ocfl   # OCFL_DIR, unless it exists already
-sudo install -d -o 1000 -g 1000 /mnt/ldacapi/downloads/{buckets,meta}   # DOWNLOADS_DIR
+sudo install -d -o 1000 -g 1000 /mnt/huexolotl/ocfl   # OCFL_DIR, unless it exists already
+sudo install -d -o 1000 -g 1000 /mnt/huexolotl/downloads/{buckets,meta}   # DOWNLOADS_DIR
 cp .env.example .env                  # the hostnames, ACME_EMAIL, the secrets and the directories
-cp ldacapi.env.example ldacapi.env    # sign-in, admins, open licences and the API's other settings
+cp huexolotl.env.example huexolotl.env    # sign-in, admins, open licences and the API's other settings
 cp downloader.env.example downloader.env  # the Downloader's session secret, sender and SMTP server
-chmod 600 .env ldacapi.env downloader.env
-docker compose run --rm --no-deps api pnpm -s generate-keys >> ldacapi.env
+chmod 600 .env huexolotl.env downloader.env
+docker compose run --rm --no-deps api pnpm -s generate-keys >> huexolotl.env
 ```
 
 Register `https://<DOMAIN>/oauth/callback` as the redirect URI at the upstream
 provider. Compose sets the API's database, OpenSearch, storage, `OIDC_ISSUER`,
 `ADMIN_ORIGIN` and Oni's and the Downloader's clients in `OIDC_CLIENTS` from
-`.env`, so leave those out of `ldacapi.env`. Edit `oni/configuration.json` to change what Oni shows. Its
+`.env`, so leave those out of `huexolotl.env`. Edit `oni/configuration.json` to change what Oni shows. Its
 endpoints use `DOMAIN`, so don't change them.
 
 ### Installing
@@ -757,7 +757,7 @@ The stack runs the API's `main` image. To upgrade, back up the database and
 `OCFL_DIR`, then pull the new images, apply any new migrations and restart:
 
 ```sh
-docker compose exec -T db pg_dump -U ldacapi -Fc ldacapi > ldacapi-$(date +%F).dump
+docker compose exec -T db pg_dump -U huexolotl -Fc huexolotl > huexolotl-$(date +%F).dump
 docker compose pull
 docker compose stop api worker
 docker compose run --rm api pnpm db:deploy
@@ -784,7 +784,7 @@ stay applied after you switch back to `main`; if the branch changes them before
 merging, restore the database from the backup.
 
 To restore the database from a backup, stop the API and run
-`docker compose exec -T db pg_restore -U ldacapi -d ldacapi --clean < ldacapi-<date>.dump`.
+`docker compose exec -T db pg_restore -U huexolotl -d huexolotl --clean < huexolotl-<date>.dump`.
 
 ### The Downloader
 

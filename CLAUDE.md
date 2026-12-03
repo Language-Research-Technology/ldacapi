@@ -4,7 +4,7 @@
 
 ### Issue tracker
 
-GitHub Issues on `Language-Research-Technology/ldacapi`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+GitHub Issues on `crate-works/huexolotl`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

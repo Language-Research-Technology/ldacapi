@@ -85,7 +85,7 @@ beforeAll(async () => {
       OIDC_ISSUER: ISSUER,
       OIDC_CLIENTS: JSON.stringify([{ client_id: 'oni', redirect_uris: ['http://localhost:5173/callback'] }]),
       OIDC_UPSTREAM_ISSUER: fake,
-      OIDC_UPSTREAM_CLIENT_ID: 'ldacapi',
+      OIDC_UPSTREAM_CLIENT_ID: 'huexolotl',
       OIDC_UPSTREAM_CLIENT_SECRET: 'secret',
       REMS_ENDPOINT: fake,
       ENROLLMENT_URL: 'https://rems.example.org/apply-for?resource={licenseId}',

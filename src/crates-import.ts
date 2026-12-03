@@ -136,7 +136,7 @@ async function importCrate(
   const before = Date.now();
   const object = await repository.createOrUpdate(
     crateId,
-    { message: `Imported from ${folder}`, user: { name: 'ldacapi crates:import', address: 'https://github.com/Language-Research-Technology/ldacapi' } },
+    { message: `Imported from ${folder}`, user: { name: 'huexolotl crates:import', address: 'https://github.com/crate-works/huexolotl' } },
     async (draft) => {
       onProgress({ importedFiles: 0, totalFiles: 0 });
       if (mode === 'sync') {

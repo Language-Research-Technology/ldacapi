@@ -1,15 +1,15 @@
 {
-  "name": "ldacapi",
+  "name": "huexolotl",
   "version": "1.0.0",
   "private": true,
   "description": "Implementation of Arocapi for Language Data Commons - REST API using TypeScript, Fastify, and Prisma",
-  "homepage": "https://github.com/Language-Research-Technology/ldacapi#readme",
+  "homepage": "https://github.com/crate-works/huexolotl#readme",
   "bugs": {
-    "url": "https://github.com/Language-Research-Technology/ldacapi/issues"
+    "url": "https://github.com/crate-works/huexolotl/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Language-Research-Technology/ldacapi.git"
+    "url": "git+https://github.com/crate-works/huexolotl.git"
   },
   "type": "module",
   "engines": {
@@ -40,7 +40,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:reset": "prisma migrate reset",
     "db:console:bash": "docker compose exec db bash",
-    "db:console": "docker compose exec db psql -U ldacapi -d ldacapi",
+    "db:console": "docker compose exec db psql -U huexolotl -d huexolotl",
     "lint:biome": "biome check",
     "lint:knip": "knip",
     "lint:tsc": "tsc",

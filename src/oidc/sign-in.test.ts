@@ -25,7 +25,7 @@ const DOWNLOADER = {
 } as const;
 const RESTRICTED = 'https://example.org/licenses/restricted';
 const RESTRICTED_FILE = 'http://test/sign-in/restricted.txt';
-const UPSTREAM_CLIENT = { clientId: 'ldacapi', clientSecret: 'upstream-secret' };
+const UPSTREAM_CLIENT = { clientId: 'huexolotl', clientSecret: 'upstream-secret' };
 
 const ALICE: UpstreamUser = {
   sub: 'http://cilogon.org/serverA/users/1234',

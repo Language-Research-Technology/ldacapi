@@ -6,15 +6,15 @@ services:
   db:
     image: postgres:18-alpine
     environment:
-      POSTGRES_DB: ldacapi
-      POSTGRES_USER: ldacapi
-      POSTGRES_PASSWORD: ldacapi
+      POSTGRES_DB: huexolotl
+      POSTGRES_USER: huexolotl
+      POSTGRES_PASSWORD: huexolotl
     volumes:
       - postgres_data:/var/lib/postgresql
     ports:
       - "127.0.0.1:5432:5432"
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "ldacapi"]
+      test: ["CMD", "pg_isready", "-U", "huexolotl"]
       interval: 5s
       timeout: 5s
       retries: 10

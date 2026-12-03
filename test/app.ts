@@ -98,7 +98,7 @@ export const ocflStorage = ({ crates, source }: { crates?: Crate[]; source?: (sc
   const ocflRoot = () => join(storage, 'ocfl');
 
   beforeAll(async () => {
-    storage = await mkdtemp(join(tmpdir(), 'ldacapi-'));
+    storage = await mkdtemp(join(tmpdir(), 'huexolotl-'));
     const sources = crates ? [join(storage, 'crates')] : source ? [await source(storage)] : [];
     if (crates) {
       await writeCrates(join(storage, 'crates'), crates);

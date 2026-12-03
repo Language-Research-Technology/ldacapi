@@ -31,12 +31,12 @@ COPY --from=build /app/src/admin/public/admin.css src/admin/public/
 # node_modules is fixed at build time; pnpm's pre-run install check, or fetching packageManager's
 # pnpm, would need the network and a writable home
 ENV NODE_ENV=production \
-  LDACAPI_HOST=0.0.0.0 \
+  HUEXOLOTL_HOST=0.0.0.0 \
   OCFL_ROOT=/ocfl \
   pnpm_config_verify_deps_before_run=false \
   pnpm_config_manage_package_manager_versions=false
 EXPOSE 8080
 USER node
 HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=3 \
-  CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.LDACAPI_PORT || 8080}/api/capabilities`).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+  CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.HUEXOLOTL_PORT || 8080}/api/capabilities`).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["node", "src/index.ts"]

@@ -1,7 +1,7 @@
 # Production stack: Caddy serves Oni, the API and the admin pages over HTTPS.
 # Only Caddy publishes ports.
 
-name: ldacapi-production
+name: huexolotl-production
 
 x-hardening: &hardening
   restart: unless-stopped
@@ -151,11 +151,11 @@ services:
 
   api:
     <<: *hardening
-    image: ghcr.io/language-research-technology/ldacapi:main
-    env_file: ldacapi.env
+    image: ghcr.io/crate-works/huexolotl:main
+    env_file: huexolotl.env
     # The worker loads the same configuration, so it needs the same settings
     environment: &api-environment
-      DATABASE_URL: postgresql://ldacapi:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/ldacapi
+      DATABASE_URL: postgresql://huexolotl:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/huexolotl
       OPENSEARCH_URL: http://opensearch:9200
       OIDC_ISSUER: https://${DOMAIN:?Set DOMAIN in .env}
       ADMIN_ORIGIN: https://${ADMIN_DOMAIN:?Set ADMIN_DOMAIN in .env}
@@ -181,9 +181,9 @@ services:
   # Runs index jobs; the same image as the API, so upgrade them together
   worker:
     <<: *hardening
-    image: ghcr.io/language-research-technology/ldacapi:main
+    image: ghcr.io/crate-works/huexolotl:main
     command: ["node", "src/worker.ts"]
-    env_file: ldacapi.env
+    env_file: huexolotl.env
     environment: *api-environment
     volumes: *ocfl-volume
     read_only: true
@@ -202,13 +202,13 @@ services:
     <<: *hardening
     image: postgres:18-alpine
     environment:
-      POSTGRES_DB: ldacapi
-      POSTGRES_USER: ldacapi
+      POSTGRES_DB: huexolotl
+      POSTGRES_USER: huexolotl
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - ${DATA_DIR}/postgres:/var/lib/postgresql
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "ldacapi", "-d", "ldacapi"]
+      test: ["CMD", "pg_isready", "-U", "huexolotl", "-d", "huexolotl"]
       interval: 5s
       timeout: 5s
       retries: 10

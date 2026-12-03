@@ -60,7 +60,7 @@ describe('crates:import', () => {
   };
 
   beforeEach(async () => {
-    storage = await mkdtemp(join(tmpdir(), 'ldacapi-'));
+    storage = await mkdtemp(join(tmpdir(), 'huexolotl-'));
     source = join(storage, 'crates');
     await cp('test-data', source, { recursive: true });
     logs.length = 0;
@@ -76,7 +76,7 @@ describe('crates:import', () => {
     expect(await head(BUNDLED)).toMatchObject({
       number: 1,
       message: `Imported from ${join(source, 'bundled')}`,
-      user: { name: 'ldacapi crates:import', address: 'https://github.com/Language-Research-Technology/ldacapi' },
+      user: { name: 'huexolotl crates:import', address: 'https://github.com/crate-works/huexolotl' },
     });
   });
 

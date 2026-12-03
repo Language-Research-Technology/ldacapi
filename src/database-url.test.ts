@@ -3,9 +3,9 @@ import { loadDatabaseUrl } from './database-url.ts';
 
 describe('loadDatabaseUrl', () => {
   it('needs no other configuration', () => {
-    expect(loadDatabaseUrl({})).toBe('postgresql://ldacapi:ldacapi@localhost:5432/ldacapi');
-    expect(loadDatabaseUrl({ NODE_ENV: 'test' })).toBe('postgresql://ldacapi:ldacapi@localhost:5432/ldacapi_test');
-    expect(loadDatabaseUrl({ NODE_ENV: 'production', DATABASE_URL: 'postgresql://prod/ldacapi' })).toBe('postgresql://prod/ldacapi');
+    expect(loadDatabaseUrl({})).toBe('postgresql://huexolotl:huexolotl@localhost:5432/huexolotl');
+    expect(loadDatabaseUrl({ NODE_ENV: 'test' })).toBe('postgresql://huexolotl:huexolotl@localhost:5432/huexolotl_test');
+    expect(loadDatabaseUrl({ NODE_ENV: 'production', DATABASE_URL: 'postgresql://prod/huexolotl' })).toBe('postgresql://prod/huexolotl');
   });
 
   it('requires DATABASE_URL in production, treating empty as unset', () => {

@@ -46,7 +46,7 @@ describe('the admin pages in production without ADMIN_ORIGIN', () => {
       OIDC_ISSUER: 'https://api.example.org',
       OIDC_CLIENTS: JSON.stringify([{ client_id: 'oni', redirect_uris: ['https://oni.example.org/callback'] }]),
       OIDC_UPSTREAM_ISSUER: 'https://idp.example.org',
-      OIDC_UPSTREAM_CLIENT_ID: 'ldacapi',
+      OIDC_UPSTREAM_CLIENT_ID: 'huexolotl',
       OIDC_UPSTREAM_CLIENT_SECRET: 'secret',
       OIDC_SIGNING_KEYS: JSON.stringify({ keys: [generateSigningKey()] }),
       OIDC_COOKIE_KEYS: generateCookieKey(),

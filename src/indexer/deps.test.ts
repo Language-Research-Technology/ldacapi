@@ -39,7 +39,7 @@ it('opens the configured repository, with search and the index queue, until clos
 });
 
 it('creates the configured repository, empty, when asked to', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'ldacapi-'));
+  const dir = await mkdtemp(join(tmpdir(), 'huexolotl-'));
   scratch.push(dir);
   const openIndexing = await openIndexingAt(join(dir, 'ocfl'));
 

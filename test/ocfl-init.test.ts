@@ -10,7 +10,7 @@ describe('ocfl:init', () => {
   const init = () => execFileSync('node', ['scripts/ocfl-init.ts'], { env: { ...process.env, OCFL_ROOT: root, LOG_LEVEL: 'silent' }, stdio: 'ignore' });
 
   beforeEach(async () => {
-    storage = await mkdtemp(join(tmpdir(), 'ldacapi-'));
+    storage = await mkdtemp(join(tmpdir(), 'huexolotl-'));
     root = join(storage, 'ocfl');
   });
 
