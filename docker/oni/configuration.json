@@ -67,28 +67,6 @@
       }
     ],
     "search": {
-      "sorting": [
-        {
-          "value": "relevance",
-          "label": "Relevance"
-        },
-        {
-          "value": "name",
-          "label": "Title"
-        },
-        {
-          "value": "datePublished",
-          "label": "Date Published"
-        },
-        {
-          "value": "dateCreated",
-          "label": "Date Created"
-        }
-      ],
-      "default": {
-        "sorting": "relevance",
-        "ordering": "desc"
-      },
       "searchDetails": [
         {
           "field": "language",
@@ -348,12 +326,6 @@
         "name": "annotationType"
       }
     ],
-    "searchFields": {
-      "name": "Name",
-      "description": "Description",
-      "inLanguage": "Language",
-      "text": "Text"
-    },
     "mapConfig": {
       "boundingBox": {
         "topRight": {
