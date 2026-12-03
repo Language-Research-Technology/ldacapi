@@ -351,7 +351,8 @@
   },
   "api": {
     "rocrate": {
-      "endpoint": "https://{{env `DOMAIN`}}/api"
+      "endpoint": "https://{{env `DOMAIN`}}/api",
+      "usesTokenCookie": true
     },
     "oidc": {
       "endpoint": "https://{{env `DOMAIN`}}",
