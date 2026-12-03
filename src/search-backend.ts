@@ -15,6 +15,7 @@ const fields = {
   annotationType: { type: 'labelled', label: 'Annotation Type', facet: true },
   encodingFormat: { type: 'keyword', label: 'File Format', facet: true },
   rootCollection: { type: 'labelled', label: 'Collection', facet: true },
+  subCollection: { type: 'labelled', label: 'Sub-Collection', facet: true },
   memberOf: { type: 'keyword', label: 'Member Of', filter: true },
   license: { type: 'labelled', label: 'Licence', facet: true },
   datePublished: { type: 'date', label: 'Date Published', filter: true, sort: true },

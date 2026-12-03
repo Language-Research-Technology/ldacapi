@@ -84,6 +84,14 @@ _Avoid_: Duplicate entity
 What Oni shows about an entity and everything below it: how many collections, objects and files are below it, and which languages, communication modes and media types it and they have. A collection's aggregates take in members held in other crates.
 _Avoid_: Counts (one part of them), summaries, facets (a search result's)
 
+**Top collection**:
+A collection with no collection above it. Everything below it, in its crate or in crates below it, has it as their `rootCollection`.
+_Avoid_: Root collection (an entity's top collection), top-level crate
+
+**Sub-collection**:
+A collection directly below a top collection. Everything below it has it as their sub-collection, which the Sub-Collection facet filters on.
+_Avoid_: Child collection, member collection (any collection below another)
+
 ### Authentication
 
 **Upstream provider**:

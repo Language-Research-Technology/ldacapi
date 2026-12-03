@@ -433,6 +433,28 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
 
   const topCollection = facts.parentCrates.at(-1) ?? crateId;
   const topCollectionName = (topCollection === crateId ? crateName(crate) : facts.parentNames.get(topCollection)) ?? topCollection;
+  const aboveCrate = new Map(facts.parentCrates.map((id, i) => [id, facts.parentCrates[i + 1]]));
+  const parentOf = (id: string) => {
+    const entity = byId.get(id);
+    return entity ? idOf(parentCandidates(entity)[0] ?? '') : aboveCrate.get(id);
+  };
+  /** The collection directly below the top collection on the entity's first parent's chain, if not the entity itself */
+  const subCollectionOf = (id: string): LabelledValue | undefined => {
+    const seen = new Set<string>();
+    let at = id;
+    for (let parent = parentOf(at); parent !== topCollection; parent = parentOf(at)) {
+      if (!parent || seen.has(parent)) {
+        return;
+      }
+      seen.add(at);
+      at = parent;
+    }
+    const entity = byId.get(at);
+    if (at === id || (entity && recordType(entity) !== 'RepositoryCollection')) {
+      return;
+    }
+    return { value: at, label: (entity ? firstStringOrId(entity.name) : facts.parentNames.get(at)) ?? at };
+  };
   const licenceValue = (licenseId: string) =>
     labelledValue(crate.getEntity(licenseId) ?? { '@id': licenseId, name: licenseId === facts.defaultLicense ? [facts.defaultLicenseName] : [] });
   const source = sourceOf(crate, crateLicense);
@@ -451,6 +473,7 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
     }
     const memberOf = parents[0] ?? null;
     const rootCollection = UNPLACED.has(type) || id === topCollection ? null : topCollection;
+    const subCollection = rootCollection ? subCollectionOf(id) : undefined;
     const contentLicenseId = contentLicense(entity);
     const accessControl: AccessControl = facts.isOpenLicence(contentLicenseId) ? 'Public' : 'AuthorizationByApplication';
     const entityType: string = crate.getContextDefinition(type) || PROFILES[type];
@@ -507,6 +530,7 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
         annotationType: labelled(entity, 'ldac:annotationType'),
         encodingFormat: mediaType,
         ...(rootCollection && { rootCollection: { value: rootCollection, label: topCollectionName } }),
+        ...(subCollection && { subCollection }),
         ...(memberOf && { memberOf }),
         license: licenceValue(contentLicenseId),
         ...(datePublished && { datePublished }),

@@ -215,6 +215,71 @@ describe('derivation', () => {
     });
   });
 
+  describe('rule 5a, sub-collection', () => {
+    const TOP = 'arcp://name,top';
+    const A = 'arcp://name,a';
+    const subCollectionOf = async (built: Crate, id: string, given: Partial<DeriveFacts> = {}) => (await entityOf(built, id, given)).document.subCollection;
+
+    it('is the crate root, named by it, for what is below it, when the crate is directly under the top collection', async () => {
+      const built = crate(collection(ROOT, { name: 'Root', memberOf: TOP }), [object(`${ROOT}/object`, { memberOf: ROOT })]);
+
+      expect(await subCollectionOf(built, `${ROOT}/object`, { parentCrates: [TOP] })).toEqual({ value: ROOT, label: 'Root' });
+      expect(await subCollectionOf(built, ROOT, { parentCrates: [TOP] })).toBeUndefined();
+    });
+
+    it('is a collection described in another crate, named there, for every entity of a crate below it', async () => {
+      const built = crate(collection(ROOT, { memberOf: A }), [object(`${ROOT}/object`, { memberOf: ROOT })]);
+      const given = { parentCrates: [A, TOP], parentNames: new Map([[A, 'Part A']]) };
+
+      for (const id of [ROOT, `${ROOT}/object`]) {
+        expect(await subCollectionOf(built, id, given)).toEqual({ value: A, label: 'Part A' });
+      }
+    });
+
+    it('is labelled with its id when its crate has no name', async () => {
+      const built = crate(collection(ROOT, { memberOf: A }));
+
+      expect(await subCollectionOf(built, ROOT, { parentCrates: [A, TOP] })).toEqual(unlabelled(A));
+    });
+
+    it('is found in the top collection’s own crate, by the first of several parents', async () => {
+      const built = crate(collection(ROOT), [
+        collection(`${ROOT}/a`, { name: 'Part A', memberOf: ROOT }),
+        collection(`${ROOT}/b`, { memberOf: ROOT }),
+        collection(`${ROOT}/a/c`, { 'pcdm:memberOf': [{ '@id': `${ROOT}/a` }, { '@id': `${ROOT}/b` }] }),
+        object(`${ROOT}/a/c/item`, { memberOf: `${ROOT}/a/c` }),
+      ]);
+
+      for (const id of [`${ROOT}/a/c`, `${ROOT}/a/c/item`]) {
+        expect(await subCollectionOf(built, id)).toEqual({ value: `${ROOT}/a`, label: 'Part A' });
+      }
+      expect(await subCollectionOf(built, `${ROOT}/a`)).toBeUndefined();
+    });
+
+    it('is none below an object directly under the top collection', async () => {
+      const built = crate(collection(ROOT), [object(`${ROOT}/object`, { memberOf: ROOT }), fileDescribedButNotHeld('a.txt', { isPartOf: `${ROOT}/object` })]);
+
+      expect(await subCollectionOf(built, `${ROOT}/a.txt`)).toBeUndefined();
+    });
+
+    it('is none when the parents go round in a circle, or stop short of the top collection', async () => {
+      const built = crate(collection(ROOT), [
+        collection(`${ROOT}/a`, { memberOf: `${ROOT}/b` }),
+        collection(`${ROOT}/b`, { memberOf: `${ROOT}/a` }),
+        object(`${ROOT}/orphan`),
+      ]);
+
+      expect(await subCollectionOf(built, `${ROOT}/a`)).toBeUndefined();
+      expect(await subCollectionOf(built, `${ROOT}/orphan`)).toBeUndefined();
+    });
+
+    it('is none for people, organisations and software', async () => {
+      const built = crate(collection(ROOT, { memberOf: A }), [person('#alice')]);
+
+      expect(await subCollectionOf(built, `${ROOT}/#alice`, { parentCrates: [A, TOP] })).toBeUndefined();
+    });
+  });
+
   describe('rule 6, entity ids', () => {
     it('puts a relative or blank-node id under the crate root’s, and keeps an id under the root or an absolute IRI', async () => {
       const built = crate(collection(ROOT), [

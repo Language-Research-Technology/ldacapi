@@ -316,6 +316,10 @@
         "name": "rootCollection"
       },
       {
+        "display": "Sub-Collection",
+        "name": "subCollection"
+      },
+      {
         "display": "License",
         "name": "license"
       },
