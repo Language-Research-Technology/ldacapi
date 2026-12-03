@@ -285,7 +285,7 @@ index waits for the running jobs to finish and runs alone. To run more, start
 more workers against the same database, search index and repository, such as
 `docker compose up -d --scale worker=3` in [production](#production-with-docker-compose).
 Each worker holds one crate's metadata in memory at a time, and remembers
-each crate's parent collection (ids only), so a parent crate is read once
+each crate's parent collection and name, so a parent crate is read once
 rather than once per crate under it. Node sets its heap limit from the
 machine's memory (about 2 GB on an 8 GB host); to set it yourself, give the
 worker `NODE_OPTIONS=--max-old-space-size=<MB>`.

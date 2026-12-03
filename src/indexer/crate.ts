@@ -2,7 +2,7 @@ import { buffer } from 'node:stream/consumers';
 import type { OcflObject, StorageRoot } from '@ocfl/ocfl-fs';
 import { type RawEntity, ROCrate } from 'ro-crate';
 import { logger } from '../logger.ts';
-import { crateName, parentCollection } from './derive.ts';
+import { asParentCrate, type ParentCrate, parentCollection } from './derive.ts';
 import type { Progress } from './progress.ts';
 
 const log = logger.child({ module: 'indexer/crate' });
@@ -16,72 +16,65 @@ const METADATA = 'ro-crate-metadata.json';
 
 const readCrateJson = async (object: OcflObject, signal?: AbortSignal): Promise<CrateJson> => JSON.parse(await object.head.file(METADATA).text({ signal }));
 
-/** What a parent crate gives the crates below it */
-type ParentFacts = { parent: string | undefined; name: string | undefined };
-
 /**
- * Each crate's parent collection and name, by the digest of the metadata it was read from: not the crate, so a worker
+ * Each crate's root as the crates below it see it, by the digest of the metadata it was read from: not the crate, so a worker
  * keeps it while it runs, and parses a parent crate's metadata once rather than once per child
  */
 export class ParentCache {
-  #known = new Map<string, { digest: string } & ParentFacts>();
+  #known = new Map<string, { digest: string; parent: ParentCrate }>();
   repository: StorageRoot;
 
   constructor(repository: StorageRoot) {
     this.repository = repository;
   }
 
-  /** The collection the crate `crateId` is a member of, and its name, its metadata read again only when it has changed */
-  async of(crateId: string): Promise<ParentFacts> {
+  /** The crate `crateId`'s root, its metadata read again only when it has changed */
+  async of(crateId: string): Promise<ParentCrate> {
     const object = await this.repository.open(crateId);
     const known = this.#known.get(crateId);
     if (known && known.digest === object.head.file(METADATA).digest) {
-      return known;
+      return known.parent;
     }
     return this.remember(object, await ROCrate.create(await readCrateJson(object)));
   }
 
-  /** Remembers the parent collection and name of `crate`, read from `object`, and returns them */
-  remember(object: OcflObject, crate: ROCrate): ParentFacts {
-    const facts = { parent: parentCollection(crate), name: crateName(crate) };
-    this.#known.set(object.id, { digest: object.head.file(METADATA).digest, ...facts });
-    return facts;
+  /** Remembers the root of `crate`, read from `object`, and returns it */
+  remember(object: OcflObject, crate: ROCrate): ParentCrate {
+    const parent = asParentCrate(crate);
+    this.#known.set(object.id, { digest: object.head.file(METADATA).digest, parent });
+    return parent;
   }
 }
 
 /**
  * The collections above a crate's root, nearest first, found by following memberOf up through the parent crates in the
- * repository, so they don't depend on which crates are indexed yet, and their names. The last is the crate's top
- * collection
+ * repository, so they don't depend on which crates are indexed yet. The last is the crate's top collection
  */
 async function parentCrates(parents: ParentCache, crate: ROCrate) {
-  const chain: string[] = [];
-  const names = new Map<string, string | undefined>();
-  const found = () => ({ parentCrates: chain, parentNames: names });
+  const chain: ParentCrate[] = [];
   let parent = parentCollection(crate);
   const seen = new Set([crate.rootId]);
   while (parent && !seen.has(parent)) {
     seen.add(parent);
     try {
       const next = await parents.of(parent);
-      chain.push(parent);
-      names.set(parent, next.name);
+      chain.push({ ...next, id: parent });
       parent = next.parent;
     } catch (error) {
       log.warn(
-        { err: error, crateId: crate.rootId, parent, topCollection: chain.at(-1) ?? crate.rootId },
+        { err: error, crateId: crate.rootId, parent, topCollection: chain.at(-1)?.id ?? crate.rootId },
         'Cannot read parent collection; using the highest found',
       );
-      return found();
+      return chain;
     }
   }
   if (parent) {
     log.warn(
-      { crateId: crate.rootId, cycle: [...seen, parent], topCollection: chain.at(-1) },
+      { crateId: crate.rootId, cycle: [...seen, parent], topCollection: chain.at(-1)?.id },
       'Collections are members of each other; using the highest found',
     );
   }
-  return found();
+  return chain;
 }
 
 /** Files whose size is read at once */
@@ -131,7 +124,7 @@ export async function openCrate(repository: StorageRoot, parents: ParentCache, c
       const crate = await ROCrate.create(await readCrateJson(object, progress.signal));
       parents.remember(object, crate);
       const sizes = await heldFiles(object, progress);
-      return { crate, heldFiles: sizes, readText: textReader(object, sizes, progress.signal), ...(await parentCrates(parents, crate)) };
+      return { crate, heldFiles: sizes, readText: textReader(object, sizes, progress.signal), parentCrates: await parentCrates(parents, crate) };
     },
   };
 }

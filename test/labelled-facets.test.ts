@@ -9,8 +9,18 @@ const SPOKEN = 'https://w3id.org/ldac/terms#SpokenLanguage';
 const NESTED = 'arcp://name,labelled-nested';
 const OWN_LICENCE = 'https://example.org/licences/own';
 const DEFAULT_LICENCE = 'https://example.org/licences/default';
+const UNNAMED = 'arcp://name,labelled-unnamed';
+const LOCAL = 'arcp://name,labelled-local';
 
-const language = (id: string, name: string): Part => ({ entity: { '@id': id, '@type': 'Language', name } });
+const language = (id: string, name?: string): Part => ({ entity: { '@id': id, '@type': 'Language', ...(name && { name }) } });
+
+/** A crate whose object's language and whose licence are crate-local, the language nameless */
+const crateLocal = (id: string, name: string, licenceName: string) =>
+  crate(collection(id, { name, hasMember: [`${id}/object`], licence: '#license' }), [
+    object(`${id}/object`, { memberOf: id, inLanguage: { '@id': '#lang1' } }),
+    language('#lang1'),
+    licence('#license', { name: licenceName }),
+  ]);
 
 const testbed = ocflTestbedWith(
   { DEFAULT_LICENSE: DEFAULT_LICENCE, DEFAULT_LICENSE_NAME: 'Default Licence' },
@@ -35,55 +45,81 @@ const testbed = ocflTestbedWith(
   crate(collection(NESTED, { name: 'Nested Collection', memberOf: FIRST, hasMember: [`${NESTED}/object`], licence: null }), [
     object(`${NESTED}/object`, { name: 'A diary', memberOf: NESTED }),
   ]),
+  crateLocal(UNNAMED, '', 'Unnamed Licence'),
+  crateLocal(LOCAL, 'Local', 'Local Licence'),
 );
-const { search } = testbed;
-
-beforeAll(async () => {
-  await testbed.indexOnly(FIRST, SECOND, NESTED);
-});
+const { search, capabilities, ids } = testbed;
 
 type FacetValue = { name: string; label?: string; count: number };
 
-const facet = async (name: string) => ((await search({ query: '' })).facets[name] as FacetValue[]).sort((a, b) => a.name.localeCompare(b.name));
+let facets: Record<string, FacetValue[]>;
+
+beforeAll(async () => {
+  await testbed.indexOnly(FIRST, SECOND, NESTED, UNNAMED, LOCAL);
+  ({ facets } = await search({ query: '' }));
+});
+
+const facet = (name: string) => (facets[name] as FacetValue[]).toSorted((a, b) => a.name.localeCompare(b.name));
 
 describe('labelled facets', () => {
-  it("label an absolute IRI value with the entity's name", async () => {
-    expect(await facet('inLanguage')).toContainEqual({ name: KAURNA, label: 'Kaurna', count: 1 });
-    expect(await facet('communicationMode')).toEqual([{ name: SPOKEN, label: 'Spoken Language', count: 1 }]);
+  it("label an absolute IRI value with the entity's name", () => {
+    expect(facet('inLanguage')).toContainEqual({ name: KAURNA, label: 'Kaurna', count: 1 });
+    expect(facet('communicationMode')).toEqual([{ name: SPOKEN, label: 'Spoken Language', count: 1 }]);
   });
 
-  it("give a crate-local entity its name as the value, with no label, so two crates' `#english` are one value", async () => {
-    expect(await facet('inLanguage')).toContainEqual({ name: 'English', count: 2 });
+  it("give a crate-local entity its name as the value, with no label, so two crates' `#english` are one value", () => {
+    expect(facet('inLanguage')).toContainEqual({ name: 'English', count: 2 });
   });
 
-  it('give a string itself as the value, with no label', async () => {
-    expect(await facet('linguisticGenre')).toEqual([{ name: 'Narrative', count: 1 }]);
+  it("give a nameless crate-local entity its id under the crate root's as the value, labelled with its id, so two crates' `#lang1` are two values", () => {
+    expect(facet('inLanguage')).toContainEqual({ name: `${UNNAMED}/#lang1`, label: '#lang1', count: 1 });
+    expect(facet('inLanguage')).toContainEqual({ name: `${LOCAL}/#lang1`, label: '#lang1', count: 1 });
+  });
+
+  it('give a string itself as the value, with no label', () => {
+    expect(facet('linguisticGenre')).toEqual([{ name: 'Narrative', count: 1 }]);
   });
 
   it('filter on the value', async () => {
-    const ids = async (filters: Record<string, string[]>) => (await search({ query: '', filters })).entities.map(({ id }: { id: string }) => id).sort();
-
     expect(await ids({ inLanguage: [KAURNA] })).toEqual([`${FIRST}/kaurna`]);
     expect(await ids({ inLanguage: ['English'] })).toEqual([`${FIRST}/english`, `${SECOND}/english`]);
   });
 });
 
 describe('the Collection facet', () => {
-  it('labels a top collection with its name, read from its own crate by the crates below it', async () => {
-    expect(await facet('rootCollection')).toEqual([
-      { name: FIRST, label: 'First Collection', count: 4 },
-      { name: SECOND, count: 1 },
-    ]);
+  it('labels a top collection with its name, read from its own crate by the crates below it', () => {
+    expect(facet('rootCollection')).toEqual(
+      [
+        { name: FIRST, label: 'First Collection', count: 4 },
+        { name: SECOND, count: 1 },
+        { name: LOCAL, label: 'Local', count: 1 },
+        { name: UNNAMED, count: 1 },
+      ].toSorted((a, b) => a.name.localeCompare(b.name)),
+    );
+  });
+
+  it('labels a top collection named with an empty string with its id, which leaves it unlabelled', async () => {
+    expect(facet('rootCollection')).toContainEqual({ name: UNNAMED, count: 1 });
+    expect(await ids({ rootCollection: [UNNAMED] })).toEqual([`${UNNAMED}/object`]);
   });
 });
 
 describe('the Licence facet', () => {
-  it("labels a crate's licence with its name in the crate", async () => {
-    expect(await facet('license')).toContainEqual({ name: OWN_LICENCE, label: 'Own Licence', count: 2 });
+  it('is called Licence', async () => {
+    expect((await capabilities()).facets.license.label).toBe('Licence');
   });
 
-  it('labels the default licence of a crate with none with DEFAULT_LICENSE_NAME', async () => {
-    expect(await facet('license')).toContainEqual({ name: DEFAULT_LICENCE, label: 'Default Licence', count: 2 });
+  it("labels a crate's licence with its name in the crate", () => {
+    expect(facet('license')).toContainEqual({ name: OWN_LICENCE, label: 'Own Licence', count: 2 });
+  });
+
+  it("gives a crate-local licence its name as the value, so two crates' `#license` are two values", () => {
+    expect(facet('license')).toContainEqual({ name: 'Unnamed Licence', count: 2 });
+    expect(facet('license')).toContainEqual({ name: 'Local Licence', count: 2 });
+  });
+
+  it('labels the default licence of a crate with none with DEFAULT_LICENSE_NAME', () => {
+    expect(facet('license')).toContainEqual({ name: DEFAULT_LICENCE, label: 'Default Licence', count: 2 });
   });
 });
 
@@ -97,16 +133,14 @@ describe('basic search', () => {
 
 describe('Member Of', () => {
   it('is a filter, not a facet', async () => {
-    const { facets, filters } = (await testbed.started.app.inject({ method: 'GET', url: `${testbed.started.config.prefix}/capabilities` })).json().search;
+    const { facets, filters } = await capabilities();
 
     expect(facets).not.toHaveProperty('memberOf');
     expect(filters).toHaveProperty('memberOf');
   });
 
   it("filters on an entity's parent", async () => {
-    const { entities } = await search({ query: '', filters: { memberOf: [NESTED] } });
-
-    expect(entities.map(({ id }: { id: string }) => id)).toEqual([`${NESTED}/object`]);
+    expect(await ids({ memberOf: [NESTED] })).toEqual([`${NESTED}/object`]);
   });
 });
 
@@ -116,10 +150,9 @@ describe("an entity's aggregates", () => {
 
   it('list communication modes as their Communication Mode facet values, so filtering on one finds the entity', async () => {
     const { communicationMode } = await entity(FIRST);
-    const { entities } = await search({ query: '', filters: { communicationMode } });
 
     expect(communicationMode).toEqual([SPOKEN]);
-    expect(entities.map(({ id }: { id: string }) => id)).toEqual([`${FIRST}/kaurna`]);
+    expect(await ids({ communicationMode })).toEqual([`${FIRST}/kaurna`]);
   });
 
   it('list languages by name', async () => {

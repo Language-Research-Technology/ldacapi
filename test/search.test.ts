@@ -14,13 +14,11 @@ const testbed = ocflTestbed(
     ...FORMATS.map((encodingFormat, i) => file(`format-${i}.txt`, { content: 'Formatted', encodingFormat, isPartOf: `${ROOT}/object` })),
   ]),
 );
-const { search } = testbed;
+const { search, capabilities } = testbed;
 
 beforeAll(async () => {
   await testbed.indexOnly(ROOT);
 });
-
-const capabilities = async () => (await testbed.started.app.inject({ method: 'GET', url: `${testbed.started.config.prefix}/capabilities` })).json().search;
 
 describe('facet sizes', () => {
   it('declares 20 values per facet by default, and up to 1000 on request', async () => {
@@ -70,9 +68,8 @@ describe('basic search', () => {
 
 describe('search by recordType and entityType', () => {
   it('declares a recordType facet, and entityType as a filter only', async () => {
-    const response = await testbed.started.app.inject({ method: 'GET', url: `${testbed.started.config.prefix}/capabilities` });
+    const { facets, filters } = await capabilities();
 
-    const { facets, filters } = response.json().search;
     expect(facets).toHaveProperty('recordType');
     expect(facets).not.toHaveProperty('entityType');
     expect(facets).not.toHaveProperty('type');

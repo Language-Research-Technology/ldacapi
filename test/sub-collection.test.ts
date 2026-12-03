@@ -14,17 +14,15 @@ const testbed = ocflTestbed(
   ]),
   crate(collection(C, { memberOf: A, hasMember: [`${C}/item`] }), [object(`${C}/item`, { memberOf: C })]),
 );
-const { search } = testbed;
+const { search, capabilities, ids } = testbed;
 
 beforeAll(async () => {
   await testbed.indexOnly(C, A, TOP);
 });
 
-const ids = async (filters: Record<string, string[]>) => (await search({ query: '', filters })).entities.map(({ id }: { id: string }) => id).sort();
-
 describe('the Sub-Collection facet', () => {
   it('is declared', async () => {
-    const { facets } = (await testbed.started.app.inject({ method: 'GET', url: `${testbed.started.config.prefix}/capabilities` })).json().search;
+    const { facets } = await capabilities();
 
     expect(facets).toHaveProperty('subCollection');
   });

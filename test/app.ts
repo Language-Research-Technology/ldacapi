@@ -134,6 +134,13 @@ export const ocflTestbedWith = (env: Record<string, string>, ...crates: Crate[])
     await started?.prisma.$disconnect();
   });
 
+  /** POSTs `body` to the search endpoint, expecting success */
+  const search = async (body: Record<string, unknown>) => {
+    const response = await started.app.inject({ method: 'POST', url: `${started.config.prefix}/search`, payload: body });
+    expect(response.statusCode).toBe(200);
+    return response.json();
+  };
+
   return {
     get started() {
       return started;
@@ -156,11 +163,16 @@ export const ocflTestbedWith = (env: Record<string, string>, ...crates: Crate[])
       await started.workTheQueue();
     },
 
-    /** POSTs `body` to the search endpoint, expecting success */
-    async search(body: Record<string, unknown>) {
-      const response = await started.app.inject({ method: 'POST', url: `${started.config.prefix}/search`, payload: body });
-      expect(response.statusCode).toBe(200);
-      return response.json();
+    search,
+
+    /** What the app says search can do */
+    async capabilities() {
+      return (await started.app.inject({ method: 'GET', url: `${started.config.prefix}/capabilities` })).json().search;
+    },
+
+    /** The ids of the entities a search with `filters` and no query finds, sorted */
+    async ids(filters: Record<string, string[]>): Promise<string[]> {
+      return (await search({ query: '', filters })).entities.map(({ id }: { id: string }) => id).sort();
     },
   };
 };

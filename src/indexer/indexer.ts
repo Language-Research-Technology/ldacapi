@@ -116,12 +116,12 @@ async function indexCrate(
     log.debug({ crateId, version: opened.version }, 'Skipped: already indexed');
     return { logged: { skipped: true } };
   }
-  const { crate, heldFiles, readText, parentCrates, parentNames } = await opened.read(progress);
+  const { crate, heldFiles, readText, parentCrates } = await opened.read(progress);
   progress.start('deriving');
   if (crate.rootId !== crateId) {
     throw new Error(`The crate's root id, ${crate.rootId}, isn't the id of the OCFL object holding it, ${crateId}`);
   }
-  const derivation = derive(crate, { parentCrates, parentNames, heldFiles, ...licences });
+  const derivation = derive(crate, { parentCrates, heldFiles, ...licences });
   for (const { msg, ...warning } of derivation.warnings) {
     log.warn({ crateId, ...warning }, msg);
   }
