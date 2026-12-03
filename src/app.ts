@@ -22,7 +22,7 @@ type AppDeps = {
   indexQueue: IndexQueue;
 };
 
-const ldacapi: FastifyPluginAsync = async (fastify) => {
+const huexolotl: FastifyPluginAsync = async (fastify) => {
   fastify.get('/version', async () => ({ version: pkg.version }));
 };
 
@@ -53,7 +53,7 @@ export function buildApp({ search, storage, indexQueue }: AppDeps) {
         fileTransformers: [memberOfFileTransformer(prisma)],
         storage: { metadata: EntityMetaMetadata(), content: storage },
       });
-      api.register(ldacapi);
+      api.register(huexolotl);
     },
     { prefix: config.prefix },
   );

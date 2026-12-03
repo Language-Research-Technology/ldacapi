@@ -12,7 +12,7 @@ const ROOT = 'arcp://name,builder';
 let storage: string;
 
 beforeEach(async () => {
-  storage = await mkdtemp(join(tmpdir(), 'ldacapi-'));
+  storage = await mkdtemp(join(tmpdir(), 'huexolotl-'));
 });
 
 afterEach(async () => {

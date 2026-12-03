@@ -20,7 +20,7 @@ describe('the rule on importing the indexer', () => {
   let output: string;
 
   beforeAll(async () => {
-    project = await mkdtemp(join(tmpdir(), 'ldacapi-lint-'));
+    project = await mkdtemp(join(tmpdir(), 'huexolotl-lint-'));
     await copyFile('biome.jsonc', join(project, 'biome.jsonc'));
     for (const [path, specifier] of Object.entries(importers)) {
       await mkdir(dirname(join(project, path)), { recursive: true });

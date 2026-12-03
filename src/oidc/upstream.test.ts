@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { startFakeUpstream } from '../../test/fake-upstream.ts';
 import { createUpstream } from './upstream.ts';
 
-const CLIENT = { clientId: 'ldacapi', clientSecret: 'upstream-secret' };
+const CLIENT = { clientId: 'huexolotl', clientSecret: 'upstream-secret' };
 const ALICE = { sub: 'alice@upstream', name: 'Alice Example' };
 
 let upstream: Awaited<ReturnType<typeof startFakeUpstream>> | undefined;

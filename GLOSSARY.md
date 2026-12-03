@@ -1,4 +1,4 @@
-# LDaCA API
+# huexolotl
 
 Serves RO-Crates from OCFL storage through the arocapi API, and controls access to them by licence.
 

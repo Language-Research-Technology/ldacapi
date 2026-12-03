@@ -5,7 +5,7 @@ import { Browser } from './oidc.ts';
 
 export const ISSUER = 'http://localhost:8080';
 export const ADMIN = 'http://admin.localhost:8080';
-const UPSTREAM_CLIENT = { clientId: 'ldacapi', clientSecret: 'upstream-secret' };
+const UPSTREAM_CLIENT = { clientId: 'huexolotl', clientSecret: 'upstream-secret' };
 export const ALICE: UpstreamUser = { sub: 'alice@upstream', name: 'Alice' };
 export const PEOPLE = 'arcp://name,people';
 

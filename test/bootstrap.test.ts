@@ -30,7 +30,7 @@ const repository = () => {
   const env = () => ({ ...process.env, OCFL_ROOT: join(storage, 'ocfl'), LOG_LEVEL: 'silent', DEFAULT_LICENSE: '' });
   /** Returns the import's exit status, run with exactly `args` */
   const importWith = async (args: string[], source?: (scratch: string) => Promise<string>) => {
-    storage = await mkdtemp(join(tmpdir(), 'ldacapi-'));
+    storage = await mkdtemp(join(tmpdir(), 'huexolotl-'));
     const sources = source ? [await source(storage)] : [];
     return spawnSync('node', ['scripts/crates-import.ts', ...args, ...sources], { env: env(), stdio: 'ignore' }).status;
   };

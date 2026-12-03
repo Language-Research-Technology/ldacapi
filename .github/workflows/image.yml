@@ -44,7 +44,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: ghcr.io/language-research-technology/ldacapi
+          images: ghcr.io/crate-works/huexolotl
           tags: |
             type=ref,event=branch
             type=sha
@@ -72,7 +72,7 @@ jobs:
           chmod 777 "$ocfl"
           env_file=$(mktemp)
           cat > "$env_file" <<'ENV'
-          DATABASE_URL=postgresql://ldacapi:ldacapi@localhost:5432/ldacapi
+          DATABASE_URL=postgresql://huexolotl:huexolotl@localhost:5432/huexolotl
           OPENSEARCH_URL=http://localhost:9200
           OPEN_LICENSES=https://creativecommons.org/licenses/by/4.0/
           ENV
@@ -104,4 +104,4 @@ jobs:
 
       - name: Push image
         if: inputs.push
-        run: docker push --all-tags ghcr.io/language-research-technology/ldacapi
+        run: docker push --all-tags ghcr.io/crate-works/huexolotl

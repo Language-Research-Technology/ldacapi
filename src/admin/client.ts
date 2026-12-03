@@ -7,7 +7,7 @@ export const ADMIN_HOME = `${ADMIN_PATH}/`;
 
 export const ADMIN_SIGNED_OUT = `${ADMIN_PATH}/signed-out`;
 
-export const derivedKey = (cookieKey: string, purpose: string) => Buffer.from(hkdfSync('sha256', cookieKey, '', `ldacapi ${purpose}`, 32));
+export const derivedKey = (cookieKey: string, purpose: string) => Buffer.from(hkdfSync('sha256', cookieKey, '', `huexolotl ${purpose}`, 32));
 
 export const adminRedirectUri = (adminOrigin: string) => `${adminOrigin}${ADMIN_PATH}/callback`;
 
@@ -15,7 +15,7 @@ export const adminPostLogoutRedirectUri = (adminOrigin: string) => `${adminOrigi
 
 /** The admin pages' own client of our provider, which needs no configuration */
 export const adminClient = ({ cookieKeys }: AuthConfig, adminOrigin: string) => ({
-  client_id: 'ldacapi-admin',
+  client_id: 'huexolotl-admin',
   client_secret: derivedKey(cookieKeys[0], 'admin client secret').toString('base64url'),
   redirect_uris: [adminRedirectUri(adminOrigin)],
   post_logout_redirect_uris: [adminPostLogoutRedirectUri(adminOrigin)],
