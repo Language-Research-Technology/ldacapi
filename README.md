@@ -13,6 +13,12 @@ anyone can run it with collections that follow the
 that don't declare the profile aren't indexed. For other metadata, build on
 [arocapi](https://github.com/crate-works/arocapi) instead.
 
+The documentation is at <https://huexolotl.crate-works.org>. Start with
+[What huexolotl is](https://huexolotl.crate-works.org/introduction/what-is-huexolotl/)
+and [Preparing your crates](https://huexolotl.crate-works.org/introduction/preparing-your-crates/).
+The rest is moving there from this README. The site's source is in `website/`,
+its own pnpm project: run `pnpm install` and `pnpm dev` there to work on it.
+
 ## How it fits together
 
 The API's routes (entities, files, search, RO-Crate metadata) come from
@@ -140,9 +146,6 @@ imported.
   included, at any depth. A crate's OCFL object leaves out the folders of
   crates below it, so a collection's folder can hold its members' folders.
   Folders between them that aren't crates stay part of the crate above.
-- Where a crate sits on disk says nothing about which collection it belongs
-  to: that comes only from `pcdm:memberOf` and `pcdm:hasMember` in its
-  metadata.
 - Anything whose name starts with `.` is left out, between crates and inside
   them. `.DS_Store`, `._*`, `.Spotlight-V100`, `.Trashes` and `.fseventsd` are
   left out silently; anything else, such as `.git`, with a warning naming it.
@@ -168,13 +171,6 @@ earlier version is kept, and no crate is deleted.
 To index an OCFL repository that already holds crates, in place, point
 `OCFL_ROOT` at it and run `pnpm index`: it lists every crate in the repository
 and indexes each one.
-
-A crate with no metadata licence (the `license` of `ro-crate-metadata.json`)
-fails its index job unless `DEFAULT_METADATA_LICENSE` is set, and one with no
-content licence (the `license` of the root dataset) fails unless
-`DEFAULT_LICENSE` is set (see [Licences](#licences)). `pnpm crates:import`
-rejects a crate whose root id isn't an absolute IRI, and indexing fails one
-that reached the repository some other way.
 
 ## Indexing
 
@@ -325,9 +321,6 @@ worker `NODE_OPTIONS=--max-old-space-size=<MB>`.
   next crate's copy while its job runs.
 - A crate put in the repository by another tool isn't listed on the admin pages
   until "Index all" runs.
-- A crate on the older bare spelling (`memberOf`, `communicationMode` rather
-  than `pcdm:memberOf`, `ldac:communicationMode`) indexes without its parents
-  or LDaC facets, with no warning.
 - A crate too large for node's heap stops the process running its job; after
   three tries the job fails with "Its worker died on each of 3 attempts".
   Raise the limit with `NODE_OPTIONS=--max-old-space-size=<MB>` to index it.
@@ -373,10 +366,8 @@ Every entity has a metadata licence, which guards its RO-Crate metadata
 (`/entity/:id/metadata`), and a content licence, which guards a file's bytes
 (`/file/:id`)
 ([two licences per entity](https://arocapi.crate-works.org/concepts/licences/#two-licences-per-entity)).
-The indexer takes the metadata licence from the `license` of
-`ro-crate-metadata.json`, and the content licence from the entity's own
-`license`, else the nearest parent's in the crate that has one, else the root
-dataset's.
+[Preparing your crates](https://huexolotl.crate-works.org/introduction/preparing-your-crates/#set-the-licences)
+says where a crate sets them.
 
 Each default fills in only its own licence: `DEFAULT_METADATA_LICENSE` the
 metadata licence, and `DEFAULT_LICENSE` the root dataset's content licence,

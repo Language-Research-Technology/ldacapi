@@ -1,0 +1,53 @@
+---
+title: What huexolotl is
+description: The parts that make up a huexolotl repository, and what each one does.
+sidebar:
+  order: 1
+---
+
+huexolotl is a ready-to-run repository for research data. You give it data described with
+[RO-Crate](https://www.researchobject.org/ro-crate/), a standard way to package files with a description of what they
+are. It stores your crates, and lets people find, read and download what is in them.
+
+It was built for the [Language Data Commons of Australia](https://www.ldaca.edu.au/) (LDaCA), and any organisation can
+run it. Your data doesn't have to be about language, but your crates do have to follow
+[LDaCA's metadata profile](/introduction/preparing-your-crates/#declare-the-ldac-profile).
+
+## The parts
+
+You run four main parts together:
+
+| Part | What it does |
+| --- | --- |
+| **The API** | Serves your collections, objects and files over the web, and checks who may read them. The other parts, and your own scripts, all use it. It follows the [RO-Crate API](https://ro-crate-api.crate-works.org/) specification. |
+| **[Oni](https://github.com/crate-works/oni)** | The website your visitors see. They browse collections, search, view files and sign in. |
+| **[The Downloader](https://downloader.crate-works.org)** | Lets people who have signed in pick files from several collections. It emails them a link to one zip. |
+| **The admin pages** | Show your staff which crates are ready to search and which have failed, and let them try again. |
+
+Behind them, a **worker** reads each crate and builds the indexes that browsing and searching use. The indexes are kept
+in Postgres and OpenSearch. You can rebuild them at any time, because your crates are stored separately, as plain files
+on disk in the [Oxford Common File Layout](https://ocfl.io/) (OCFL). OCFL keeps the earlier versions of each crate.
+
+## Who can see what
+
+Everyone can find everything in your repository, and see its name and description. Licences decide who can read the rest:
+
+- **Open licences**, which you choose, let anyone read the data without signing in.
+- **Any other licence** needs the person to sign in and hold an entitlement to it. huexolotl looks entitlements up in
+  [REMS](https://github.com/CSCfi/rems), where people apply for access and your staff approve them.
+
+If the existence of some data must stay secret, don't put it in huexolotl.
+
+## An example: LDaCA
+
+LDaCA's collections hold recordings, transcripts and other language data from many sources. Some are open to anyone.
+Others can be read only by people who have been granted access.
+
+A researcher searches in Oni and finds a collection they can't read yet. They sign in with their university account, and
+follow a link to apply for its licence in REMS. Once they are approved, they can play its recordings in Oni, or choose
+files in the Downloader and get them as a zip.
+
+## Next
+
+Check that your data will work by reading [Preparing your crates](/introduction/preparing-your-crates/). To see the
+other tools that work with RO-Crates, visit [CrateWorks](https://crate-works.org).

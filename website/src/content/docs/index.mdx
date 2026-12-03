@@ -1,0 +1,47 @@
+---
+title: huexolotl
+description: A ready-to-run repository for research data described with RO-Crate.
+template: splash
+hero:
+  tagline: Run your own repository for research data described with RO-Crate. Keep every version, let people browse and search, and decide who can read what.
+  actions:
+    - text: Prepare your crates
+      link: /introduction/preparing-your-crates/
+      icon: right-arrow
+    - text: What huexolotl is
+      link: /introduction/what-is-huexolotl/
+      variant: secondary
+    - text: View on GitHub
+      link: https://github.com/crate-works/huexolotl
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+## What you can do with it
+
+<CardGrid>
+  <Card title="Keep crates in versioned storage" icon="seti:folder">
+    Import folders of RO-Crates into a repository on your own disk. When a crate changes, its earlier versions are
+    kept.
+  </Card>
+  <Card title="Browse and search them" icon="magnifier">
+    People explore your collections in a web portal, searching descriptions and the text inside files, and narrowing the
+    results by collection, language, licence and more.
+  </Card>
+  <Card title="Control access by licence" icon="seti:lock">
+    Anyone can read what is under an open licence. For the rest, people sign in and need an entitlement to the licence.
+  </Card>
+  <Card title="Download in bulk" icon="download">
+    People pick files from across your collections and get an email with a link to them all in one zip.
+  </Card>
+</CardGrid>
+
+## Will it work with your data?
+
+huexolotl expects your crates to follow a few rules, including the metadata profile of the Language Data Commons of
+Australia. Read [Preparing your crates](/introduction/preparing-your-crates/) before you install it.
+
+huexolotl is part of [CrateWorks](https://crate-works.org), a set of open-source tools for RO-Crate data. See its site
+for how they fit together.

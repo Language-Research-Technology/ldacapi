@@ -1,0 +1,125 @@
+---
+title: Preparing your crates
+description: What an RO-Crate needs before you import it into huexolotl.
+sidebar:
+  order: 2
+---
+
+Check your crates against this page before you import them. A crate is a folder with a `ro-crate-metadata.json` file,
+which describes the things in it. RO-Crate calls each of those things an entity.
+
+## Checklist
+
+- The crate has [an id of its own](#give-the-crate-an-id), not `./`.
+- Every collection, object, person, organisation and software entity
+  [declares its LDaC profile](#declare-the-ldac-profile).
+- The crate has [two licences](#set-the-licences): one for its metadata and one for its content.
+- A crate that belongs to a collection in another crate [says so](#say-which-collection-it-belongs-to).
+- Properties from the PCDM and LDaC vocabularies [keep their prefix](#keep-the-prefixes), such as `pcdm:memberOf`.
+
+## Give the crate an id
+
+The `@id` of the crate's root entity must be an absolute IRI, such as `https://example.org/collections/birdsong` or
+`arcp://name,birdsong`. Many tools write `./`, which huexolotl refuses to import or index.
+
+Each crate needs a different id, and it should never change: huexolotl treats a crate with a new id as a new crate.
+
+## Declare the LDaC profile
+
+huexolotl indexes six types of entity. Each, except a file, must name its LDaC profile in `conformsTo`:
+
+| `@type` | `conformsTo` |
+| --- | --- |
+| `RepositoryCollection` | `https://w3id.org/ldac/profile#Collection` |
+| `RepositoryObject` | `https://w3id.org/ldac/profile#Object` |
+| `Person` | `https://w3id.org/ldac/profile#Person` |
+| `Organization` | `https://w3id.org/ldac/profile#Organization` |
+| `SoftwareApplication` | `https://w3id.org/ldac/profile#SoftwareApplication` |
+| `File` | Not needed |
+
+:::caution[Missing profiles give no warning]
+An entity other than a file that lacks its type's profile is left out of the indexes without a warning. It won't appear
+when people browse or search, yet its crate still shows as indexed. If something is missing, check its `conformsTo`
+first.
+:::
+
+The profile comes from the Language Data Commons of Australia, and you need it even if your data isn't about language.
+huexolotl checks only that it is declared. The [LDaC profile](https://w3id.org/ldac/profile) itself describes the rest of
+the metadata it recommends.
+
+Entities of other types, such as places and languages, aren't listed on their own. They are part of the metadata of the
+entities that link to them.
+
+## Set the licences
+
+A crate has two licences, and each is the `license` of a different entity:
+
+- **The metadata licence** covers the description of the data. Set it on the `ro-crate-metadata.json` entity.
+- **The content licence** covers the files. Set it on the root entity. A collection, object or file can have its own
+  instead. One without its own takes the nearest licence above it in the crate.
+
+A crate missing either licence fails to index, unless you configure
+[a default](https://github.com/crate-works/huexolotl#licences). Many crates have no metadata licence, so check for that
+one in particular.
+
+## Say which collection it belongs to
+
+Only the metadata says what belongs to what. Where a crate's folder sits on disk makes no difference.
+
+- **A collection or object** names its collection in `pcdm:memberOf`. Within one crate, the collection can list its
+  members in `pcdm:hasMember` instead.
+- **A file** is listed in the `hasPart` of its object or collection, or names it in `isPartOf`.
+
+When a collection is spread over several crates, each crate's root entity must name the collection above it in
+`pcdm:memberOf`. The `pcdm:hasMember` of a collection in another crate isn't enough.
+
+Describe each collection, object and file in one crate only, as a second crate that describes it fails to index. People,
+organisations and software can be in as many crates as you like. A copy of a collection above the crate does no harm:
+huexolotl leaves it out and uses the one in the collection's own crate.
+
+## Keep the prefixes
+
+Write `pcdm:memberOf` and `pcdm:hasMember` in full. Some older crates use `memberOf` and `hasMember`, which huexolotl
+ignores without a warning, so the crate appears outside its collection.
+
+### For language data
+
+These properties are optional, and you can ignore them if your data isn't about language. They let people narrow a search
+by communication mode, linguistic genre and annotation type, and they need their prefix too:
+
+- `ldac:communicationMode`
+- `ldac:linguisticGenre`
+- `ldac:annotationType`
+
+## An example
+
+This crate holds one object with one file, and belongs to a collection in another crate:
+
+```json
+{
+  "@context": ["https://w3id.org/ro/crate/1.1/context", "https://w3id.org/ldac/context"],
+  "@graph": [
+    {
+      "@id": "ro-crate-metadata.json",
+      "@type": "CreativeWork",
+      "about": { "@id": "https://example.org/collections/birdsong/dawn" },
+      "license": { "@id": "https://creativecommons.org/licenses/by/4.0/" }
+    },
+    {
+      "@id": "https://example.org/collections/birdsong/dawn",
+      "@type": ["Dataset", "RepositoryObject"],
+      "conformsTo": { "@id": "https://w3id.org/ldac/profile#Object" },
+      "name": "Dawn chorus",
+      "license": { "@id": "https://creativecommons.org/licenses/by-nc/4.0/" },
+      "pcdm:memberOf": { "@id": "https://example.org/collections/birdsong" },
+      "hasPart": { "@id": "dawn.wav" }
+    },
+    {
+      "@id": "dawn.wav",
+      "@type": "File",
+      "name": "Dawn chorus recording",
+      "encodingFormat": "audio/wav"
+    }
+  ]
+}
+```

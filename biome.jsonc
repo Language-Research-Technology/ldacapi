@@ -35,6 +35,11 @@
     {
       "includes": ["src/indexer/**", "src/worker.ts", "scripts/**", "test/**"],
       "linter": { "rules": { "style": { "noRestrictedImports": "off" } } }
+    },
+    {
+      // Biome doesn't see what an Astro template uses
+      "includes": ["website/**/*.astro"],
+      "linter": { "rules": { "correctness": { "noUnusedImports": "off", "noUnusedVariables": "off" } } }
     }
   ],
   "css": { "parser": { "tailwindDirectives": true } },
