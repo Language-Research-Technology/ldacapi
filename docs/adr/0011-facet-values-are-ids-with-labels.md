@@ -18,7 +18,7 @@ These six facets are labelled fields, indexed when the entity is:
 - A plain string is itself as the value and the label.
 - A licence follows the same rules. Its label is the licence entity's `name` in the crate; a nameless default licence, described or not, is labelled `DEFAULT_LICENSE_NAME`, which is required when `DEFAULT_LICENSE` is set.
 
-Every value is stored with a label, as arocapi requires one. A response drops a facet value's label when it equals the value (crate-works/arocapi#164); a client shows `label ?? name` and filters on `name`.
+Every value is stored with a label, as arocapi requires one. arocapi's search route drops a facet value's label when it equals the value; a client shows `label ?? name` and filters on `name`.
 
 Oni's aggregates stay lists of strings: an entity's communication modes are its Communication Mode facet values, since Oni filters on them, and its languages are names, since Oni only shows them.
 

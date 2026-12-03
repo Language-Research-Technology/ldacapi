@@ -1,5 +1,5 @@
 import type { Client } from '@opensearch-project/opensearch';
-import type { FacetBucket, FieldDeclarations, SearchDocument } from 'arocapi';
+import type { FieldDeclarations, SearchDocument } from 'arocapi';
 import { OpenSearchBackend } from 'arocapi/search/opensearch';
 import { config } from './configuration.ts';
 
@@ -26,27 +26,14 @@ const fields = {
 
 export type Document = SearchDocument<typeof fields>;
 
-/** A facet value labelled by itself, as a crate-local entity or a string is indexed, has no label */
-const withoutOwnLabel = (bucket: FacetBucket): FacetBucket => (bucket.label === bucket.name ? { name: bucket.name, count: bucket.count } : bucket);
-
-export const createSearchBackend = (client: Client) => {
-  const backend = OpenSearchBackend({
+export const createSearchBackend = (client: Client) =>
+  OpenSearchBackend({
     client,
     fields,
     indexName: config.search.entityIndex,
     indexSettings: { auto_expand_replicas: '0-1', max_result_window: 100000 },
     facetSize: { default: 20, max: 1000 },
   });
-  return {
-    ...backend,
-    search: async (...args: Parameters<typeof backend.search>) => {
-      const { facets, ...result } = await backend.search(...args);
-      // OpenSearch always returns facets
-      const buckets = Object.entries(facets as Record<string, FacetBucket[]>);
-      return { ...result, facets: Object.fromEntries(buckets.map(([name, values]) => [name, values.map(withoutOwnLabel)])) };
-    },
-  };
-};
 
 export type SearchBackend = ReturnType<typeof createSearchBackend>;
 
