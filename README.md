@@ -549,18 +549,13 @@ rebuilds it as you edit the templates.
 
 ## Docker image
 
-The `Dockerfile` builds the API's image: production dependencies only, the
-generated Prisma client and the admin pages' stylesheet. It sets
-`NODE_ENV=production` and `HUEXOLOTL_HOST=0.0.0.0`, so the API listens on all
-interfaces on port 8080, and its healthcheck requests `/api/capabilities` on
-`HUEXOLOTL_PORT`. That check touches neither Postgres nor OpenSearch, so it
-reports whether the API is serving, not whether they are up.
+The site covers
+[using the Docker image](https://huexolotl.crate-works.org/install/docker-image/).
+To build it yourself, run `docker build -t huexolotl .`.
 
 CI publishes the image to `ghcr.io/crate-works/huexolotl` on
-every push to `main`, once lint, test and the image's smoke test pass. Each
-image is tagged `sha-<short>` with its commit, so you can pin or roll back a
-deployment, and `main` moves to the latest. Pull requests build and smoke-test
-the image without publishing it.
+every push to `main`, once lint, test and the image's smoke test pass. Pull
+requests build and smoke-test the image without publishing it.
 
 To try a branch before merging it, open **Actions → Build image → Run
 workflow** and pick the branch. That skips lint and test but still runs the
@@ -569,175 +564,17 @@ smoke test, then publishes the image tagged with the branch name
 build `main`. Old branch tags stay until you delete them from the package's
 page on GitHub.
 
-Put the API's configuration in an environment file, such as `huexolotl.env`, and
-start it. Docker keeps quotes in an environment file's values, so don't quote
-them. Don't set `HUEXOLOTL_HOST` there: the healthcheck requests `127.0.0.1`, so
-the API must keep listening on `0.0.0.0`.
-
-```sh
-docker run -d --env-file huexolotl.env -p 8080:8080 --mount type=bind,src=/srv/huexolotl/ocfl,dst=/ocfl \
-  ghcr.io/crate-works/huexolotl:main
-```
-
-Below, `huexolotl` stands for the image, which you can also build yourself with
-`docker build -t huexolotl .`.
-
-### One-off commands
-
-The container never migrates the database when it starts. Before a rollout,
-apply the migrations once from the new image, so several replicas never race
-to migrate:
-
-```sh
-docker run --rm --env-file huexolotl.env --mount type=bind,src=/srv/huexolotl/ocfl,dst=/ocfl huexolotl pnpm db:deploy
-```
-
-`pnpm ocfl:init` (which creates an empty OCFL repository; the API won't start
-without one), `pnpm crates:import --mode sync|add [dir]` (mount `dir` into the container) and
-`pnpm index` run the same way, offline. Give them and `pnpm db:deploy` the API's environment file:
-Prisma and the scripts load the whole [configuration](#configuration).
-`pnpm generate-keys` reads no configuration, so it needs no environment file:
-
-```sh
-docker run --rm huexolotl pnpm generate-keys >> huexolotl.env
-```
-
-### Storage
-
-Mount the OCFL repository at `/ocfl`, the image's `OCFL_ROOT`. For a new
-repository, mount an empty directory and run `pnpm ocfl:init` to create the
-repository in it. The directory must exist: `--mount` refuses a missing one,
-where `-v` would create it owned by root, which the API can't write to. The API runs as the image's `node` user, uid 1000, so the OCFL repository must be readable by
-uid 1000. `pnpm crates:import` writes to the repository, so give it write access
-too when you run it.
-
 ## Production with Docker Compose
 
-`deploy/` runs the whole service on one host: [Caddy](https://caddyserver.com/)
-in front, Oni, the API, Postgres and OpenSearch. Caddy is the only container
-with published ports (80 and 443), and it gets and renews HTTPS certificates
-from Let's Encrypt on its own. It serves three hostnames:
-
-| Hostname            | Path                                                      | Goes to                                                      |
-| ------------------- | --------------------------------------------------------- | ------------------------------------------------------------ |
-| `DOMAIN`            | `/api/*`, `/oauth/*`, `/.well-known/openid-configuration` | The API                                                      |
-| `DOMAIN`            | `/configuration.json`                                     | Oni's configuration, served by Caddy with `DOMAIN` filled in |
-| `DOMAIN`            | everything else                                           | Oni                                                          |
-| `ADMIN_DOMAIN`      | `/admin/*`                                                | The API's admin pages                                        |
-| `downloader.DOMAIN` | `/exports/*`                                              | The Downloader's zips, in versitygw                          |
-| `downloader.DOMAIN` | everything else                                           | The [Downloader](#the-downloader)                            |
-
-The admin pages need their own hostname (see [Admin pages](#admin-pages)).
-Caddy sets no Content-Security-Policy on the API's responses: arocapi sends
-crate files with `nosniff` and, except audio and video, a `sandbox`
-Content-Security-Policy, which gives any HTML or SVG in a crate an opaque
-origin, so its scripts can't reach Oni's sign-in on `DOMAIN`
-([protective headers](https://arocapi.crate-works.org/configuration/storage/#protective-headers)).
-Audio and video are left out so they play when opened directly. On every
-hostname Caddy adds HSTS, `nosniff` and a `strict-origin-when-cross-origin`
-referrer policy, and Oni's and the Downloader's pages also get
-`X-Frame-Options: SAMEORIGIN`.
-
-No other container publishes a port, on the host or on localhost, so Postgres,
-OpenSearch, the API and Oni are reachable only from within the stack.
-OpenSearch's security plugin is off for that reason. Every container runs with
-`no-new-privileges`, and the API, Oni and Caddy run with read-only root
-filesystems.
-
-### Setting it up
-
-You need Docker with Compose, ports 80 and 443 open, and DNS for `ADMIN_DOMAIN`
-and `downloader.<DOMAIN>` pointing at the host. `DOMAIN`'s DNS follows once the crates are indexed
-(step 5 of [Installing](#installing)). OpenSearch also needs a larger mmap
-limit on the host:
-
-```sh
-echo vm.max_map_count=262144 | sudo tee /etc/sysctl.d/99-opensearch.conf
-sudo sysctl --system
-```
-
-The OCFL repository is a directory on the host, usually on an NFS mount, set
-by `OCFL_DIR` in `.env`. It must exist before the stack starts: Compose won't
-create it. For a new repository, make it empty. Imports are staged
-inside the repository, in `extensions/ocfl-js-workspace`, and committed by
-renaming them into place, so the repository must be on one filesystem, with no
-mount point inside it, and that filesystem must support hard links, as NFS
-does. The API runs as uid 1000, so the directory must be writable by
-uid 1000: on NFS, set the owner on the server or map the export to uid 1000, as
-root in the container is squashed. Otherwise `pnpm ocfl:init` fails with
-`EACCES: permission denied, open '/ocfl/ocfl_1.1.md'`. Serving and indexing only
-read, so a read-only mount works if you import crates elsewhere.
-
-Caddy's certificates, Postgres and OpenSearch keep their data in `caddy`,
-`postgres` and `opensearch` in `DATA_DIR`, set in `.env`. OpenSearch
-runs as uid 1000 and can't fix its own directory's owner, so create it first.
-
-Copy `deploy/` to the host, then, in it, set it up:
-
-```sh
-sudo install -d -o 1000 -g 1000 /opt/app/opensearch   # in DATA_DIR
-sudo install -d -o 1000 -g 1000 /mnt/huexolotl/ocfl   # OCFL_DIR, unless it exists already
-sudo install -d -o 1000 -g 1000 /mnt/huexolotl/downloads/{buckets,meta}   # DOWNLOADS_DIR
-cp .env.example .env                  # the hostnames, ACME_EMAIL, the secrets and the directories
-cp huexolotl.env.example huexolotl.env    # sign-in, admins, open licences and the API's other settings
-cp downloader.env.example downloader.env  # the Downloader's session secret, sender and SMTP server
-chmod 600 .env huexolotl.env downloader.env
-docker compose run --rm --no-deps api pnpm -s generate-keys >> huexolotl.env
-```
-
-Register `https://<DOMAIN>/oauth/callback` as the redirect URI at the upstream
-provider. Compose sets the API's database, OpenSearch, storage, `OIDC_ISSUER`,
-`ADMIN_ORIGIN` and Oni's and the Downloader's clients in `OIDC_CLIENTS` from
-`.env`, so leave those out of `huexolotl.env`. Edit `oni/configuration.json` to change what Oni shows. Its
-endpoints use `DOMAIN`, so don't change them.
-
-### Installing
-
-On a new host, in `deploy/`:
-
-1. Migrate the database:
-
-   ```sh
-   docker compose run --rm api pnpm db:deploy
-   ```
-
-2. Put the crates in the repository. Either set `OCFL_DIR` to a repository
-   that already holds them, or import them without indexing, which
-   creates the repository if there isn't one:
-
-   ```sh
-   docker compose run --rm -v /path/to/crates:/import:ro api pnpm crates:import --mode sync --no-index /import
-   ```
-
-3. Start the API and the worker, with the rest of the stack:
-
-   ```sh
-   docker compose up -d
-   ```
-
-4. Ask for every crate to be indexed: **Index all** on the admin pages
-   (`https://<ADMIN_DOMAIN>/admin/`), or
-
-   ```sh
-   docker compose run --rm api pnpm index
-   ```
-
-   `pnpm index` works the queue beside the worker and exits once every job it
-   asked for has finished, whichever worker ran it, summarising them.
-
-5. Switch traffic once the admin pages show every crate as indexed and none
-   failed: every count at the top but "indexed" is 0. Point `DOMAIN`'s DNS at
-   the host, then run `docker compose restart caddy` so Caddy gets its
-   certificate straight away.
-
-Nothing migrates the database on its own: you run `pnpm db:deploy` when you
-install and when you upgrade, after taking a backup.
+The site covers
+[installing with Docker Compose](https://huexolotl.crate-works.org/install/docker-compose/),
+from `deploy/`.
 
 OpenSearch is pinned to an exact version in both `deploy/compose.yaml` and the
 development `docker-compose.yml`, so bump the two together: its data directory
 can be upgraded but not downgraded. If it won't start after an upgrade, stop
-it, recreate `opensearch` as above, start it and rebuild the indexes with
-`docker compose run --rm api pnpm index --force`.
+it, recreate its directory in `DATA_DIR`, owned by uid 1000, start it and
+rebuild the indexes with `docker compose run --rm api pnpm index --force`.
 
 ### Running it
 
@@ -841,7 +678,7 @@ Indexing moves out of the API into the worker, with its jobs and each crate's
 index state in Postgres (see [Indexing](#indexing)). Rebuild both indexes
 after upgrading: there's no upgrade path for the indexes, or the index state,
 an earlier release built. Install on a new host as in
-[Installing](#installing) where you can. To upgrade in place, follow the
+[Docker Compose on one host](https://huexolotl.crate-works.org/install/docker-compose/) where you can. To upgrade in place, follow the
 upgrade steps in [Running it](#running-it), but delete the search index after
 `pnpm db:deploy` and index every crate again:
 

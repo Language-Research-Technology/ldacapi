@@ -20,7 +20,10 @@ export default defineConfig({
         SocialIcons: './src/components/SocialIcons.astro',
       },
       plugins: [starlightLinksValidator()],
-      sidebar: [{ label: 'Introduction', items: [{ autogenerate: { directory: 'introduction' } }] }],
+      sidebar: [
+        { label: 'Introduction', items: [{ autogenerate: { directory: 'introduction' } }] },
+        { label: 'Install', items: [{ autogenerate: { directory: 'install' } }] },
+      ],
     }),
   ],
 });

@@ -1,0 +1,168 @@
+---
+title: Docker Compose on one host
+description: Install the whole of huexolotl on one server, from requirements to switching traffic.
+sidebar:
+  order: 1
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+This installs every part of huexolotl on one server. If you already run Postgres, OpenSearch and a reverse proxy, you can
+[use the Docker image on its own](/install/docker-image/) instead.
+
+## Before you start
+
+### Host
+
+- A Linux server with an x86-64 processor, and [Docker](https://docs.docker.com/engine/install/) with Compose.
+- Ports 80 and 443 open to the internet, with nothing else on the server using them.
+- Memory for OpenSearch, the search engine. Its heap is 1 GB unless you set `OPENSEARCH_HEAP`, which should be about half
+  the memory you can give it.
+
+### DNS
+
+You need three hostnames, all pointing at the server:
+
+| Hostname | Example | Serves |
+| --- | --- | --- |
+| `DOMAIN` | `data.example.org` | Oni, the website your visitors see, and the API |
+| `ADMIN_DOMAIN` | `admin.data.example.org` | The admin pages |
+| `downloader.DOMAIN` | `downloader.data.example.org` | The Downloader |
+
+If `DOMAIN` already serves a site you are replacing, leave its DNS alone until [the last step](#install-it). Nobody can
+sign in to the new server until then, including to the admin pages.
+
+[Caddy](https://caddyserver.com/), the web server in front, gets and renews HTTPS certificates from Let's Encrypt.
+
+### Storage
+
+| Setting | Holds | Where it can be |
+| --- | --- | --- |
+| `OCFL_DIR` | The repository: your crates and their earlier versions | Local disk or NFS |
+| `DATA_DIR` | The database, the search index and certificates | Local disk |
+| `DOWNLOADS_DIR` | The Downloader's zips, for two days | Local disk or NFS |
+
+The repository must be on one filesystem that supports hard links, as NFS does, with nothing else mounted inside it.
+
+The containers read and write the repository and the zips as user id 1000. On NFS, set the owner on the NFS server, or map
+the export to user id 1000.
+
+### Sign-in and email
+
+- A client at your identity provider, such as CILogon, with `https://<DOMAIN>/oauth/callback` as its redirect URI.
+- An SMTP server, which the Downloader sends its emails through.
+
+## Set it up
+
+<Steps>
+
+1. Raise the host's memory map limit, which OpenSearch needs:
+
+   ```sh
+   echo vm.max_map_count=262144 | sudo tee /etc/sysctl.d/99-opensearch.conf
+   sudo sysctl --system
+   ```
+
+2. Copy the [`deploy` directory](https://github.com/crate-works/huexolotl/tree/main/deploy) to the server:
+
+   ```sh
+   git clone --depth 1 https://github.com/crate-works/huexolotl.git
+   cp -r huexolotl/deploy huexolotl-deploy
+   cd huexolotl-deploy
+   ```
+
+   Run every command from here on in that directory.
+
+3. Create the settings files, readable only by you:
+
+   ```sh
+   cp .env.example .env
+   cp huexolotl.env.example huexolotl.env
+   cp downloader.env.example downloader.env
+   chmod 600 .env huexolotl.env downloader.env
+   ```
+
+4. Fill them in. The comments in each explain its settings.
+
+   - `.env` has the hostnames, passwords and storage directories.
+   - `huexolotl.env` has [sign-in](https://github.com/crate-works/huexolotl#sign-in),
+     [licences](https://github.com/crate-works/huexolotl#licences) and
+     [admins](https://github.com/crate-works/huexolotl#admin-pages). Leave out `DATABASE_URL`, `OPENSEARCH_URL`,
+     `OCFL_ROOT`, `OIDC_ISSUER`, `OIDC_CLIENTS` and `ADMIN_ORIGIN`, which are set for you.
+   - `downloader.env` has the Downloader's session secret and email settings.
+
+5. Create the storage directories, using the paths you set in `.env`. These are the defaults:
+
+   ```sh
+   sudo install -d -o 1000 -g 1000 /opt/app/opensearch
+   sudo install -d -o 1000 -g 1000 /mnt/huexolotl/ocfl
+   sudo install -d -o 1000 -g 1000 /mnt/huexolotl/downloads/{buckets,meta}
+   ```
+
+   Skip the second if you already have a repository.
+
+6. Generate the keys that sign-in uses:
+
+   ```sh
+   docker compose run --rm --no-deps api pnpm -s generate-keys >> huexolotl.env
+   ```
+
+7. Edit `oni/configuration.json` to make the website yours. Its text, links and map area are examples, some of them
+   LDaCA's. Leave the `api` section as it is.
+
+</Steps>
+
+## Install it
+
+<Steps>
+
+1. Create the database's tables:
+
+   ```sh
+   docker compose run --rm api pnpm db:deploy
+   ```
+
+2. Import your crates, replacing `/path/to/crates` with the folder that holds them. User id 1000 must be able to read it.
+
+   ```sh
+   docker compose run --rm -v /path/to/crates:/import:ro api pnpm crates:import --mode sync --no-index /import
+   ```
+
+   This also creates the repository if there isn't one. Skip it if `OCFL_DIR` already holds your crates. To start with an
+   empty repository, run `docker compose run --rm api pnpm ocfl:init` instead.
+
+3. Start everything:
+
+   ```sh
+   docker compose up -d
+   ```
+
+4. Index the crates, so that people can browse and search them:
+
+   ```sh
+   docker compose run --rm api pnpm index
+   ```
+
+   It finishes with a summary that names each crate that failed and why. Fix those before you go on.
+
+5. Switch traffic. If `DOMAIN` doesn't point at this server yet, change its DNS now. Once the change has taken effect,
+   restart Caddy so that it gets the certificate straight away:
+
+   ```sh
+   docker compose restart caddy
+   ```
+
+</Steps>
+
+Open `https://<DOMAIN>` to see your collections, and `https://<ADMIN_DOMAIN>/admin/` for the admin pages. If you aren't an
+admin yet, the admin pages show the id to add to `ADMIN_USERS` in `huexolotl.env`. Run `docker compose up -d` after
+changing it.
+
+## What is exposed
+
+Only Caddy accepts connections from outside. Postgres, OpenSearch and the other containers can be reached only from each
+other. OpenSearch has no password, so don't publish its port.
+
+## Next
+
+Read how to [import more crates, upgrade and back up](https://github.com/crate-works/huexolotl#running-it).
