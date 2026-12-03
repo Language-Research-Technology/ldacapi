@@ -34,6 +34,8 @@ docker run --rm --env-file huexolotl.env --mount type=bind,src=/srv/huexolotl/oc
 Except for `pnpm generate-keys`, every command needs the same settings as the API. A command that fails exits with a
 status other than 0, so a script can check it.
 
+`pnpm crates:import` and `pnpm index` do the indexing themselves, so they work even when no worker is running.
+
 ## `pnpm crates:import`
 
 ```sh

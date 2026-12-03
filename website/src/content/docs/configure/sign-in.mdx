@@ -52,12 +52,12 @@ Each app that signs people in through huexolotl is a client in `OIDC_CLIENTS`, a
 already lists Oni and the Downloader in `compose.yaml`. Add others there, as it overrides `OIDC_CLIENTS` in
 `huexolotl.env`. The admin pages don't need an entry.
 
-| Field | Needed | What it is |
-| --- | --- | --- |
-| `client_id` | Yes | A name for the app. |
-| `redirect_uris` | Yes | Where people can be sent back to after signing in. |
-| `post_logout_redirect_uris` | No | Where people can be sent back to after signing out. |
-| `client_secret` | No | A secret for apps that run on a server. Leave it out for apps that run in the browser, which must use PKCE instead. |
+| Field | What it is |
+| --- | --- |
+| `client_id` | A name for the app. |
+| `redirect_uris` | Where people can be sent back to after signing in. |
+| `post_logout_redirect_uris` | Optional. Where people can be sent back to after signing out. |
+| `client_secret` | Optional. A secret for apps that run on a server. Leave it out for apps that run in the browser, which must use PKCE instead. |
 
 For example, this is Oni's entry:
 

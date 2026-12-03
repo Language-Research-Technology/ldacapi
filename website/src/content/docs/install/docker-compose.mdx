@@ -23,11 +23,11 @@ This installs every part of huexolotl on one server. If you already run Postgres
 
 You need three hostnames, all pointing at the server:
 
-| Hostname | Example | Serves |
+| Hostname | Serves | Example |
 | --- | --- | --- |
-| `DOMAIN` | `data.example.org` | Oni, the website your visitors see, and the API |
-| `ADMIN_DOMAIN` | `admin.data.example.org` | The admin pages |
-| `downloader.DOMAIN` | `downloader.data.example.org` | The Downloader |
+| `DOMAIN` | Oni, the website your visitors see, and the API | `data.example.org` |
+| `ADMIN_DOMAIN` | The admin pages | `admin.data.example.org` |
+| `downloader.DOMAIN` | The Downloader | `downloader.data.example.org` |
 
 If `DOMAIN` already serves a site you are replacing, leave its DNS alone until [the last step](#install-it). Nobody can
 sign in to the new server until then, including to the admin pages.
@@ -89,7 +89,7 @@ the export to user id 1000.
      [licences](/configure/licences/) and
      [admins](/configure/admin-pages/). Leave out `DATABASE_URL`, `OPENSEARCH_URL`,
      `OCFL_ROOT`, `OIDC_ISSUER`, `OIDC_CLIENTS` and `ADMIN_ORIGIN`, which are set for you.
-   - `downloader.env` has the Downloader's session secret and email settings.
+   - `downloader.env` has the Downloader's session secret and [email settings](/configure/downloader/#email).
 
 5. Create the storage directories, using the paths you set in `.env`. These are the defaults:
 
@@ -143,7 +143,8 @@ the export to user id 1000.
    docker compose run --rm api pnpm index
    ```
 
-   It finishes with a summary that names each crate that failed and why. Fix those before you go on.
+   It finishes with a summary that names each crate that failed and why. [Fix those](/operate/indexing/#when-a-crate-fails)
+   before you go on.
 
 5. Switch traffic. If `DOMAIN` doesn't point at this server yet, change its DNS now. Once the change has taken effect,
    restart Caddy so that it gets the certificate straight away:

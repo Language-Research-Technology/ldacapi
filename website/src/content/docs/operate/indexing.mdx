@@ -37,7 +37,7 @@ The admin pages show one state for each crate:
 | State | What it means | What to do |
 | --- | --- | --- |
 | **not indexed** | The crate has no indexes | Index it |
-| **queued** | It is waiting for a worker | Wait. If the page says "No worker running", start one |
+| **queued** | It is waiting for a worker | Wait. If the page says "No worker running", start one with `docker compose up -d worker` |
 | **indexing** | A worker is indexing it. The page shows how far it has got, updated every 30 seconds | Wait |
 | **deleting** | Its indexes are being deleted, or are about to be | Wait |
 | **indexed** | It is ready. The page shows its version, and how many entities and files it has | Nothing |
@@ -116,6 +116,7 @@ Each worker can use this much, so check that the host has enough for all of them
 
 - **Postgres or OpenSearch is down**: the worker pauses, and carries on once both are back.
 - **You stop a worker**: its job goes back in the queue, and the next worker starts it again.
-- **A worker crashes**: its job goes back in the queue after 5 minutes. A job whose worker crashes three times fails.
+- **A worker crashes**: its job goes back in the queue after 5 minutes. A job whose worker crashes three times
+  fails. The admin pages say "No worker running" once every worker has been silent for 5 minutes.
 - **A worker won't start after an upgrade**: the search index may need
   [rebuilding](/operate/upgrades-and-backups/#rebuild-the-indexes).

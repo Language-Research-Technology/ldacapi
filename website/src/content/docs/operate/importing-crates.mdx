@@ -14,7 +14,8 @@ In the directory that holds `compose.yaml`, with your own path in place of `/pat
 docker compose run --rm -v /path/to/crates:/import:ro api pnpm crates:import --mode sync /import
 ```
 
-The command ends with a count of the crates it indexed, and an error for each that failed. It doesn't change your folder,
+The command ends with a count of the crates it indexed, and an error for each that
+[failed](/operate/indexing/#when-a-crate-fails). It doesn't change your folder,
 which uid 1000 must be able to read.
 
 If you don't use Docker Compose, see [Running a command](/reference/commands/#running-a-command).

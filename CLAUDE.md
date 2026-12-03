@@ -26,4 +26,4 @@ A migration that creates or changes arocapi's models (`prisma/arocapi`, symlinke
 
 ## Upgrading arocapi
 
-After any arocapi upgrade, recheck the README's links to arocapi's docs (arocapi.crate-works.org is unversioned): each page and anchor should still exist and still say what the README relies on.
+After any arocapi upgrade, recheck the links to arocapi's docs in the README and `website/` (arocapi.crate-works.org is unversioned): each page and anchor should still exist and still say what the linking text relies on.
