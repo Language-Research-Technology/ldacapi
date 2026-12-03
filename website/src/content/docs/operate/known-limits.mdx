@@ -1,0 +1,45 @@
+---
+title: Known limits
+description: What huexolotl doesn't do, so that you can tell a limit from a fault.
+sidebar:
+  order: 4
+---
+
+If something looks wrong and it is listed here, it is a limit rather than a fault. The Downloader has
+[limits of its own](/configure/downloader/#limits).
+
+## Rebuilding indexes
+
+- **A crate disappears while it is reindexed.** People can't browse or search it until its job finishes.
+- **A change to the search fields needs downtime.** You delete the search index and
+  [index every crate again](/operate/upgrades-and-backups/#when-the-search-fields-have-changed).
+- **Very large crates can run out of memory.** The job fails after three tries. Give the worker
+  [more memory](/operate/indexing/#give-a-worker-more-memory).
+
+## Changes that need a reindex
+
+These don't take effect until you [reindex](/operate/indexing/#ask-for-crates-to-be-indexed) the crates they affect:
+
+- **A change to a collection that has other crates below it.** If it moves to another collection, the crates below it keep
+  their old place, and the collections above them keep their old counts. If it is renamed, the Collection and
+  Sub-Collection filters keep its old name for the crates below it.
+- **A change to the open licences.** Access changes as soon as the API restarts, but the labels that say whether something
+  is public don't. Nor does the choice of which crate's description of a shared person, organisation or software is shown.
+
+## Searching
+
+- **Only the start of a long text file is searchable**, up to 1,000,000 bytes. The worker's log names each file it cuts
+  short.
+- **Only the earliest creation date counts.** If something has several `dateCreated` values, filtering and sorting use the
+  earliest.
+
+## Crates
+
+- **Older property names are ignored without a warning.** A crate that uses `memberOf` or `communicationMode`, rather than
+  `pcdm:memberOf` or `ldac:communicationMode`, appears outside its collection and without its language filters. See
+  [Keep the prefixes](/introduction/preparing-your-crates/#keep-the-prefixes).
+- **When two crates clash, the first one indexed wins.** The other fails each time until you
+  [fix the clash](/operate/indexing/#when-two-crates-describe-the-same-thing).
+- **The description of a shared person, organisation or software can change briefly.** While the crate it comes from is
+  reindexed, people see another crate's.
+- **Crates added by another tool aren't listed on the admin pages** until you choose **Index all** there.

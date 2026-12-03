@@ -1,0 +1,96 @@
+---
+title: Commands
+description: Every command an operator might run, with its options.
+sidebar:
+  order: 2
+---
+
+The commands are part of the huexolotl image, and you run each one in a container of its own.
+
+| Command | What it does |
+| --- | --- |
+| [`pnpm crates:import`](#pnpm-cratesimport) | Imports crates from a folder, then indexes them |
+| [`pnpm index`](#pnpm-index) | Indexes every crate that has changed |
+| [`pnpm db:deploy`](#pnpm-dbdeploy) | Updates the database's tables for this version |
+| [`pnpm ocfl:init`](#pnpm-ocflinit) | Creates an empty repository |
+| [`pnpm generate-keys`](#pnpm-generate-keys) | Prints new keys for sign-in |
+| [`node src/worker.ts`](#node-srcworkerts) | Runs a worker |
+
+## Running a command
+
+With Docker Compose, in the directory that holds `compose.yaml`:
+
+```sh
+docker compose run --rm api pnpm index
+```
+
+With the image on its own, give the command the API's environment file and repository:
+
+```sh
+docker run --rm --env-file huexolotl.env --mount type=bind,src=/srv/huexolotl/ocfl,dst=/ocfl \
+  ghcr.io/crate-works/huexolotl:main pnpm index
+```
+
+Except for `pnpm generate-keys`, every command needs the same settings as the API. A command that fails exits with a
+status other than 0, so a script can check it.
+
+## `pnpm crates:import`
+
+```sh
+pnpm crates:import --mode sync|add [--no-index] <folder>
+```
+
+[Imports every crate](/operate/importing-crates/) in a folder, creating the repository if there isn't one. It then indexes
+them, and waits until they are done.
+
+| Option | What it does |
+| --- | --- |
+| `--mode sync` | Makes each crate match its folder |
+| `--mode add` | Adds and replaces files, removing none |
+| `--no-index` | Imports without indexing |
+
+You must give a mode. `<folder>` is a path inside the container, so mount your folder there:
+
+```sh
+docker compose run --rm -v /path/to/crates:/import:ro api pnpm crates:import --mode sync /import
+```
+
+It fails if any crate can't be imported or indexed.
+
+## `pnpm index`
+
+```sh
+pnpm index [--force]
+```
+
+[Indexes](/operate/indexing/) every crate whose latest version isn't indexed yet, and deletes the indexes of crates that
+are no longer in the repository. It waits until they are done, and fails if any crate does.
+
+| Option | What it does |
+| --- | --- |
+| `--force` | Rebuilds the indexes of every crate, changed or not |
+
+## `pnpm db:deploy`
+
+Applies any new database migrations, which change the database's tables to suit this version of huexolotl. Nothing else
+applies them, so run it when you install and [when you upgrade](/operate/upgrades-and-backups/).
+
+## `pnpm ocfl:init`
+
+Creates an empty repository, unless there is one already. The API won't start without a repository. `pnpm crates:import`
+creates one too, so you need this only to start with no crates.
+
+## `pnpm generate-keys`
+
+Prints new values for `OIDC_SIGNING_KEYS` and `OIDC_COOKIE_KEYS`. To add them to your settings when you install:
+
+```sh
+docker compose run --rm --no-deps api pnpm -s generate-keys >> huexolotl.env
+```
+
+To replace keys you already use, see [Rotate the keys](/configure/sign-in/#rotate-the-keys) first.
+
+## `node src/worker.ts`
+
+Runs [a worker](/operate/indexing/#run-more-workers) until you stop it. Docker Compose runs one for you. With the image on
+its own, [start it beside the API](/install/docker-image/#start-it).

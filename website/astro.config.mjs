@@ -24,6 +24,7 @@ export default defineConfig({
         { label: 'Introduction', items: [{ autogenerate: { directory: 'introduction' } }] },
         { label: 'Install', items: [{ autogenerate: { directory: 'install' } }] },
         { label: 'Configure', items: [{ autogenerate: { directory: 'configure' } }] },
+        { label: 'Operate', items: [{ autogenerate: { directory: 'operate' } }] },
         { label: 'Reference', items: [{ autogenerate: { directory: 'reference' } }] },
       ],
     }),

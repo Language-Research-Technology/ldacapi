@@ -59,7 +59,8 @@ huexolotl adds the rest of the server on top (terms as in [GLOSSARY.md](GLOSSARY
   database index (the Entity and File rows arocapi reads) and the search index
   (one search document per entity) from the repository (`src/indexer/`). Jobs
   and each crate's index state are kept in Postgres. Both indexes can be
-  rebuilt at any time (see [Indexing](#indexing)).
+  rebuilt at any time (see
+  [Indexing](https://huexolotl.crate-works.org/operate/indexing/)).
 - **Collections**: an entity's `rootCollection` is the top collection it sits
   under, and is empty on a top collection
   ([membership](https://arocapi.crate-works.org/concepts/entities/#membership)).
@@ -116,22 +117,24 @@ already set win. `src/configuration.ts` validates them at startup.
 
 ## Scripts
 
-| Script                                                   | Does                                                                                                                                                                                                                                                        |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`                                               | Run the API and the worker, restarting on changes, and rebuild the admin pages' stylesheet                                                                                                                                                                  |
-| `pnpm build`                                             | Build the admin pages' stylesheet (run before deploying)                                                                                                                                                                                                    |
-| `pnpm test`                                              | Run the tests (needs `docker compose up`)                                                                                                                                                                                                                   |
-| `pnpm lint`                                              | Biome, Knip and TypeScript                                                                                                                                                                                                                                  |
-| `pnpm bootstrap`                                         | `db:deploy` and `crates:import --mode sync` in one go                                                                                                                                                                                                       |
-| `pnpm ocfl:init`                                         | Create an empty OCFL repository at `OCFL_ROOT`, unless one exists already                                                                                                                                                                                   |
-| `pnpm crates:import --mode sync\|add [--no-index] [dir]` | Import every crate at or below `dir` (default `test-data`) into the OCFL repository (see [Importing crates](#importing-crates)), then index each crate imported (unless `--no-index`), waiting for those jobs and summarising them; fails if any crate does |
-| `pnpm index [--force]`                                   | Index every crate whose head version isn't indexed (`--force`: every crate), and delete the indexes of crates gone from the repository, then run the queue until those jobs are finished, summarising them; fails if any crate does                         |
-| `pnpm worker`                                            | Run index jobs as they are asked for                                                                                                                                                                                                                        |
-| `pnpm generate-keys`                                     | Print new `OIDC_SIGNING_KEYS` and `OIDC_COOKIE_KEYS` for `.env`                                                                                                                                                                                             |
-| `pnpm db:migrate`                                        | Create and apply a migration after a schema change                                                                                                                                                                                                          |
-| `pnpm db:deploy`                                         | Apply pending migrations                                                                                                                                                                                                                                    |
-| `pnpm db:reset`                                          | Drop and recreate the dev database                                                                                                                                                                                                                          |
-| `pnpm db:console`                                        | Open `psql` on the dev database                                                                                                                                                                                                                             |
+| Script                                                   | Does                                                                                       |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `pnpm dev`                                               | Run the API and the worker, restarting on changes, and rebuild the admin pages' stylesheet |
+| `pnpm build`                                             | Build the admin pages' stylesheet (run before deploying)                                   |
+| `pnpm test`                                              | Run the tests (needs `docker compose up`)                                                  |
+| `pnpm lint`                                              | Biome, Knip and TypeScript                                                                 |
+| `pnpm bootstrap`                                         | `db:deploy` and `crates:import --mode sync` in one go                                      |
+| `pnpm ocfl:init`                                         | Create an empty OCFL repository                                                            |
+| `pnpm crates:import --mode sync\|add [--no-index] [dir]` | Import crates (default `test-data`) and index them                                         |
+| `pnpm index [--force]`                                   | Index every crate that has changed, or with `--force` every crate                          |
+| `pnpm worker`                                            | Run index jobs as they are asked for                                                       |
+| `pnpm generate-keys`                                     | Print new `OIDC_SIGNING_KEYS` and `OIDC_COOKIE_KEYS` for `.env`                            |
+| `pnpm db:migrate`                                        | Create and apply a migration after a schema change                                         |
+| `pnpm db:deploy`                                         | Apply pending migrations                                                                   |
+| `pnpm db:reset`                                          | Drop and recreate the dev database                                                         |
+| `pnpm db:console`                                        | Open `psql` on the dev database                                                            |
+
+[Commands](https://huexolotl.crate-works.org/reference/commands/) has the options of those an operator runs.
 
 ## Test data
 
@@ -139,194 +142,6 @@ Each folder in `test-data/` is one RO-Crate. `pnpm bootstrap` imports them into 
 OCFL repository at `storage/ocfl` (gitignored) with `--mode sync`, and re-running it only adds a
 new OCFL version for crates that changed. It then indexes the crates it
 imported.
-
-### Importing crates
-
-`pnpm crates:import` finds crates by walking `dir` and every folder below it
-(ADR 0008):
-
-- Every folder holding `ro-crate-metadata.json` is one crate, `dir` itself
-  included, at any depth. A crate's OCFL object leaves out the folders of
-  crates below it, so a collection's folder can hold its members' folders.
-  Folders between them that aren't crates stay part of the crate above.
-- Anything whose name starts with `.` is left out, between crates and inside
-  them. `.DS_Store`, `._*`, `.Spotlight-V100`, `.Trashes` and `.fseventsd` are
-  left out silently; anything else, such as `.git`, with a warning naming it.
-- Symlinks are never followed: each is left out with a warning.
-- A folder outside any crate that leads to no crate gets a warning (only the
-  highest such folder), as does a `dir` holding no crate at all. Warnings
-  don't fail the import.
-- A folder that can't be read, a crate whose metadata can't be read, a crate
-  whose root `@id` isn't an absolute IRI (such as `./`, which means it has no
-  id of its own), and folders whose crates share a root `@id` are all skipped.
-  The rest still import, and the import fails at the end.
-
-`--mode` is required:
-
-- `sync` makes each crate's new OCFL version hold exactly what its folder
-  holds.
-- `add` adds and replaces files from each folder and removes none, for a
-  directory of new or changed files.
-
-Either way, a crate whose folder hasn't changed gets no new version, every
-earlier version is kept, and no crate is deleted.
-
-To index an OCFL repository that already holds crates, in place, point
-`OCFL_ROOT` at it and run `pnpm index`: it lists every crate in the repository
-and indexes each one.
-
-## Indexing
-
-Indexing runs in the worker (`pnpm worker`; `node src/worker.ts` in the
-image), never in the API. The admin pages, `pnpm index` and
-`pnpm crates:import` only ask for index jobs, which wait in a queue in
-Postgres. Each job is for one crate: "a crate and those under it" and "every
-crate" become one job per crate. Deleting every index is one job with no
-crate.
-
-### The worker
-
-- It runs one job at a time. A job reads its crate from the repository, writes
-  its database index (crate links, and Entity and File rows), then its search
-  index, then its share of Oni's aggregates, then records the crate's indexed
-  version.
-- Index skips a crate whose indexed version is its head version. Reindex
-  deletes and rebuilds it whatever its version.
-- Indexing a crate gone from the repository deletes its indexes and its record,
-  and succeeds; the record stays, not indexed, if another job for the crate
-  has been asked for meanwhile.
-- Any error in a crate fails its job at once, and nothing in it is skipped, so
-  an indexed version always means the whole crate is indexed: an entity whose
-  row can't be written fails it, as does a document search refuses. The failed
-  job records the error's message, its stage (reading the crate, deriving,
-  database index, search index or aggregates), the entity or file it was on,
-  when, and which attempt; the stack trace goes only to the log, with the job
-  id. Nothing retries it: fix the crate, then ask again. Indexing and deleting
-  are both safe to repeat.
-- A file the crate describes but doesn't hold is indexed and searchable, with
-  no content to preview or download (404), and one warning per crate counts
-  them. A held file that can't be read fails the job.
-- It never forces a search refresh, so new documents become searchable at
-  OpenSearch's next periodic refresh, within a second by default.
-- It writes a heartbeat to Postgres every 30 seconds, saving with it the
-  running job's stage and how much of it is done, of how much; that write is
-  the only one progress costs. The admin pages show "No worker running" when
-  no worker has written one for 5 minutes.
-- It logs a line when a job starts (job id, crate id, kind, attempt), when it
-  finishes (duration, version, entity and file counts) and when it fails
-  (crate id, job id, stage, stack trace). At `LOG_LEVEL=debug` it also logs
-  each entity it indexes, each file whose text it reads, and each crate
-  skipped as already indexed.
-- On SIGTERM or SIGINT it stops once the step the running job is on ends, puts
-  that job back in the queue, as if never tried, and exits. If Postgres can't
-  be reached then, it exits anyway, leaving the job to be recovered as a dead
-  worker's.
-- A worker silent for 5 minutes is dead. The next worker or `pnpm index` to
-  look for work puts its job back in the queue, to run again; a job whose
-  worker dies on three attempts fails. A worker wrongly judged dead stops its
-  job when its next heartbeat finds another worker holds it, and writes
-  nothing more.
-- A crate whose root id isn't the id of the OCFL object holding it fails at
-  deriving.
-- If Postgres or OpenSearch can't be reached, it logs that it has paused, puts
-  its job back in the queue, and tries again every 5 seconds, carrying on once
-  both answer.
-- `pnpm index` and `pnpm crates:import` work the queue as a worker does, and
-  write the same log lines, until no job is waiting and every job they asked
-  for has finished, whichever worker ran it. Then they log how many of the
-  crates they asked for were indexed, skipped, deleted and failed, and each
-  failure with its error, read from Postgres, and exit non-zero if any
-  failed.
-
-### Index states
-
-The admin pages' crates page shows one state per crate, and counts the crates
-in each state at the top:
-
-| State       | When                                                | Shows                                                                                                                                         |
-| ----------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| not indexed | it has no indexes                                   |                                                                                                                                               |
-| queued      | an index or reindex job waits                       |                                                                                                                                               |
-| indexing    | an index or reindex job is running                  | its stage, how much of it is done as of the last heartbeat, and when it started: "search index, 12,000 of 30,000, since 2026-11-17 10:42 UTC" |
-| deleting    | a delete job waits or runs, or deleting every index |                                                                                                                                               |
-| indexed     | its last job succeeded                              | version, when, entities and files                                                                                                             |
-| failed      | its last job failed                                 | the error, its stage, the entity or file it was on, when, and which attempt                                                                   |
-
-A waiting or running job comes first, then a failed one, then what the last
-successful job recorded. A crate is listed once a job has been asked for it,
-so "Index all" lists every crate in the repository.
-
-### Shared entities and clashes
-
-A crate link records each entity a crate contains; it is the only record of an
-entity's crates. A crate's entity and file counts are its links, so an entity
-two crates contain counts in both.
-
-- **People, organisations and software** are shared entities: any number of
-  crates may describe the same one (one absolute IRI, such as an ORCID). Each
-  crate's link keeps its own copy, and the row and search document are wholly
-  one crate's copy: a crate whose metadata licence is open first, then the
-  lowest crate id. Copies are never merged, and indexing the crates in any
-  order gives the same rows. A person a crate mentions without the LDaC
-  profile has no link to it.
-- **Deleting a crate**, or reindexing it once it no longer contains an entity,
-  removes its links, then the entities no crate links to. A shared entity whose
-  winning crate goes becomes the next crate's copy, from the copy kept on its
-  link, without reading the repository.
-- **A clash** fails the job: a crate describing a collection, object or file
-  another crate already holds, or an id another crate describes as a different
-  kind of entity. The error names the entity and both crates, and the crate
-  holding it keeps its row. The failed crate shows as failed until its data is
-  fixed.
-- **A copy of a collection above the crate** (its parent, its parent's parent,
-  and so on, found through `pcdm:memberOf` in the repository) isn't a clash. The
-  crate's copy is left out, with a warning naming it, and the collection's own
-  crate holds it, whatever order the crates are indexed in
-  ([ADR 0009](docs/adr/0009-a-copy-of-an-ancestor-collection-is-left-out.md)).
-
-### More than one worker
-
-Workers share the queue: each claims the oldest waiting job that no other
-worker holds, and two jobs for one crate never run at once. Deleting every
-index waits for the running jobs to finish and runs alone. To run more, start
-more workers against the same database, search index and repository, such as
-`docker compose up -d --scale worker=3` in [production](#production-with-docker-compose).
-Each worker holds one crate's metadata in memory at a time, and remembers
-each crate's parent collection and name, so a parent crate is read once
-rather than once per crate under it. Node sets its heap limit from the
-machine's memory (about 2 GB on an 8 GB host); to set it yourself, give the
-worker `NODE_OPTIONS=--max-old-space-size=<MB>`.
-
-### Known limits
-
-- There's no rebuild without a gap: "Reindex all" runs with the API up, so a
-  crate drops out of the API while its job runs.
-- A change to the search fields needs a maintenance window: delete the search
-  index and index every crate again (see [Running it](#running-it)). Labelled
-  facets and the Sub-Collection facet are such changes (see
-  [Labelled facets](#labelled-facets)).
-- Only the first 1,000,000 bytes of a `text/*` file are searchable; a file cut
-  short is logged.
-- Only an entity's earliest `dateCreated` is indexed, so a date filter or sort
-  on it matches that date alone.
-- A changed parent crate leaves the crates under it stale (their
-  `rootCollection` and `subCollection`, and what they add to the aggregates of
-  the collections above them) until they are reindexed. A renamed top
-  collection or sub-collection keeps its old name as the Collection or
-  Sub-Collection facet's label for the crates under it until then.
-- Entities' `Public` and `AuthorizationByApplication` labels, and which crate's
-  copy of a shared entity wins, lag a change to `OPEN_LICENSES` until their
-  crates are reindexed.
-- Which of two clashing crates holds a collection, object or file depends on
-  which was indexed first; the other fails on every run until the data is
-  fixed.
-- Reindexing the crate whose copy of a shared entity wins briefly shows the
-  next crate's copy while its job runs.
-- A crate put in the repository by another tool isn't listed on the admin pages
-  until "Index all" runs.
-- A crate too large for node's heap stops the process running its job; after
-  three tries the job fails with "Its worker died on each of 3 attempts".
-  Raise the limit with `NODE_OPTIONS=--max-old-space-size=<MB>` to index it.
 
 ## Local sign-in
 
@@ -383,6 +198,12 @@ smoke test, then publishes the image tagged with the branch name
 build `main`. Old branch tags stay until you delete them from the package's
 page on GitHub.
 
+To run that image on a dev deployment, change the `image` tag of the API and
+the worker in `compose.yaml` from `main` to the branch's tag, and follow the
+[upgrade steps](https://huexolotl.crate-works.org/operate/upgrades-and-backups/#upgrade).
+Migrations the branch adds stay applied after you switch back to `main`; if the
+branch changes them before merging, restore the database from the backup.
+
 ## Production with Docker Compose
 
 The site covers
@@ -390,89 +211,7 @@ The site covers
 from `deploy/`.
 
 OpenSearch is pinned to an exact version in both `deploy/compose.yaml` and the
-development `docker-compose.yml`, so bump the two together: its data directory
-can be upgraded but not downgraded. If it won't start after an upgrade, stop
-it, recreate its directory in `DATA_DIR`, owned by uid 1000, start it and
-rebuild the indexes with `docker compose run --rm api pnpm index --force`.
-
-### Running it
-
-Import crates and index them with the API's image, mounting the directory of
-crates read-only (`--mode add` instead adds to the crates without removing any
-files; see [Importing crates](#importing-crates)):
-
-```sh
-docker compose run --rm -v /path/to/crates:/import:ro api pnpm crates:import --mode sync /import
-```
-
-To index a repository that already holds crates in place, run
-`docker compose run --rm api pnpm index`.
-
-The stack runs the API's `main` image. To upgrade, back up the database and
-`OCFL_DIR`, then pull the new images, apply any new migrations and restart:
-
-```sh
-docker compose exec -T db pg_dump -U huexolotl -Fc huexolotl > huexolotl-$(date +%F).dump
-docker compose pull
-docker compose stop api worker
-docker compose run --rm api pnpm db:deploy
-docker compose up -d
-```
-
-`pnpm index --force` rebuilds both indexes of every crate, so run it when an upgrade
-changes what they hold. If an upgrade changes the search fields, the worker,
-`pnpm index` and `pnpm crates:import` stop with an error naming the changed
-field, as they check the search index's mapping before running any job. Delete
-the search index (named by `ENTITY_INDEX`, `entities` by default) first, then
-rebuild and start again:
-
-```sh
-docker compose exec opensearch curl -sX DELETE localhost:9200/entities
-docker compose run --rm api pnpm index --force
-docker compose up -d
-```
-
-To run a branch's image (see [Docker image](#docker-image)) on a dev
-deployment, change the API's `image` tag in `compose.yaml` from `main` to the
-branch's tag and follow the upgrade steps above. Migrations the branch adds
-stay applied after you switch back to `main`; if the branch changes them before
-merging, restore the database from the backup.
-
-To restore the database from a backup, stop the API and run
-`docker compose exec -T db pg_restore -U huexolotl -d huexolotl --clean < huexolotl-<date>.dump`.
-
-## Release notes
-
-### Labelled facets
-
-Facets for linked entities (Collection, Licence, Language, Communication Mode,
-Linguistic Genre, Annotation Type) give the entity's id as each value and its
-name as the label
-([ADR 0011](docs/adr/0011-facet-values-are-ids-with-labels.md)), Member Of is a
-filter rather than a facet, and basic search matches language names. A
-Sub-Collection facet narrows a top collection to one of the collections
-directly below it. This changes the search fields: delete the search index and
-index every crate again after upgrading, as in
-[The indexer redesign](#the-indexer-redesign). Set `DEFAULT_LICENSE_NAME`
-wherever `DEFAULT_LICENSE` is set.
-
-### The indexer redesign
-
-Indexing moves out of the API into the worker, with its jobs and each crate's
-index state in Postgres (see [Indexing](#indexing)). Rebuild both indexes
-after upgrading: there's no upgrade path for the indexes, or the index state,
-an earlier release built. Install on a new host as in
-[Docker Compose on one host](https://huexolotl.crate-works.org/install/docker-compose/) where you can. To upgrade in place, follow the
-upgrade steps in [Running it](#running-it), but delete the search index after
-`pnpm db:deploy` and index every crate again:
-
-```sh
-docker compose exec opensearch curl -sX DELETE localhost:9200/entities
-docker compose run --rm api pnpm index --force
-docker compose up -d
-```
-
-The [known limits](#known-limits) apply from this release.
+development `docker-compose.yml`, so bump the two together.
 
 ## Database
 
