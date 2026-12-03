@@ -9,10 +9,16 @@ const ROOT = 'arcp://name,derive';
 const CC_BY = 'https://creativecommons.org/licenses/by/4.0/';
 const RESTRICTED = 'https://example.org/licenses/restricted';
 const SPOKEN = 'https://w3id.org/ldac/terms#SpokenLanguage';
+const OTHER_LICENCE = 'https://example.org/licenses/other';
+
+/** A facet value labelled by itself, as any but an entity with an absolute IRI as its id is */
+const unlabelled = (value: string) => ({ value, label: value });
 
 const facts: DeriveFacts = {
   parentCrates: [],
+  parentNames: new Map(),
   defaultLicense: '',
+  defaultLicenseName: '',
   defaultMetadataLicense: '',
   isOpenLicence: (id) => id === CC_BY,
   heldFiles: new Map(),
@@ -186,11 +192,11 @@ describe('derivation', () => {
     ]);
 
     it('is the top collection found from the parent crates, for collections, objects and files', async () => {
-      const derivation = await derived(built, { parentCrates: [TOP] });
+      const derivation = await derived(built, { parentCrates: [TOP], parentNames: new Map([[TOP, 'Top']]) });
 
       for (const id of [ROOT, `${ROOT}/object`, `${ROOT}/a.txt`]) {
         const { row, document } = derivation.entities.find((entity) => entity.row.id === id) ?? {};
-        expect([row?.rootCollection, document?.rootCollection]).toEqual([TOP, TOP]);
+        expect([row?.rootCollection, document?.rootCollection]).toEqual([TOP, { value: TOP, label: 'Top' }]);
       }
     });
 
@@ -335,7 +341,29 @@ describe('derivation', () => {
 
       const { row, document } = await entityOf(built, `${ROOT}/a.txt`);
 
-      expect([row.contentLicenseId, document.license]).toEqual([RESTRICTED, RESTRICTED]);
+      expect([row.contentLicenseId, document.license]).toEqual([RESTRICTED, unlabelled(RESTRICTED)]);
+    });
+
+    it("is labelled with the licence's name in the crate, or else its id", async () => {
+      const built = crate(collection(ROOT), [
+        fileDescribedButNotHeld('named.txt', { licence: RESTRICTED, isPartOf: ROOT }),
+        fileDescribedButNotHeld('unnamed.txt', { licence: OTHER_LICENCE, isPartOf: ROOT }),
+        licence(RESTRICTED, { name: 'Restricted' }),
+      ]);
+      const undescribed = built.metadata['@graph'].filter(({ '@id': id }) => id !== OTHER_LICENCE);
+
+      const derivation = await derived({ ...built, metadata: { ...built.metadata, '@graph': undescribed } });
+
+      const licences = Object.fromEntries(derivation.entities.map(({ row, document }) => [row.id, document.license]));
+      expect(licences[`${ROOT}/named.txt`]).toEqual({ value: RESTRICTED, label: 'Restricted' });
+      expect(licences[`${ROOT}/unnamed.txt`]).toEqual(unlabelled(OTHER_LICENCE));
+    });
+
+    it('is labelled with defaultLicenseName when it is the default, undescribed', async () => {
+      const built = crate(collection(ROOT, { licence: null }));
+      const facts = { defaultLicense: RESTRICTED, defaultLicenseName: 'Restricted' };
+
+      expect((await entityOf(built, ROOT, facts)).document.license).toEqual({ value: RESTRICTED, label: 'Restricted' });
     });
 
     it('is else the nearest ancestor’s in the crate, so an object without one inherits its collection’s', async () => {
@@ -407,7 +435,7 @@ describe('derivation', () => {
         object(`${ROOT}/bare`, { communicationMode: { '@id': SPOKEN } }),
       ]);
 
-      expect((await entityOf(built, `${ROOT}/prefixed`)).document.communicationMode).toEqual([SPOKEN]);
+      expect((await entityOf(built, `${ROOT}/prefixed`)).document.communicationMode).toEqual([unlabelled(SPOKEN)]);
       expect((await entityOf(built, `${ROOT}/bare`)).document.communicationMode).toEqual([]);
     });
 
@@ -708,14 +736,14 @@ describe('derivation', () => {
         description: [],
         entityType: 'http://schema.org/MediaObject',
         recordType: 'File',
-        inLanguage: ['English'],
-        communicationMode: [SPOKEN],
-        linguisticGenre: ['Narrative'],
-        annotationType: ['Transcription'],
+        inLanguage: [unlabelled('English')],
+        communicationMode: [unlabelled(SPOKEN)],
+        linguisticGenre: [unlabelled('Narrative')],
+        annotationType: [unlabelled('Transcription')],
         encodingFormat: ['text/plain'],
-        rootCollection: ROOT,
+        rootCollection: unlabelled(ROOT),
         memberOf: ROOT,
-        license: CC_BY,
+        license: unlabelled(CC_BY),
         datePublished: '2001',
         temporalCoverage: [],
         location: { lat: -27.47, lng: 153.02 },
@@ -753,7 +781,9 @@ describe('derivation', () => {
     });
 
     it('leaves out literals that aren’t text', async () => {
-      expect((await fileIn(textFile({ inLanguage: [42, { '@id': '#lang' }] }))).document.inLanguage).toEqual(['English']);
+      const { document } = await fileIn(textFile({ inLanguage: [42, { '@id': '#lang' }], encodingFormat: [42, 'text/plain'] }));
+
+      expect([document.inLanguage, document.encodingFormat]).toEqual([[unlabelled('English')], ['text/plain']]);
     });
 
     it('takes the first point it finds among the entity’s places', async () => {

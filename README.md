@@ -292,14 +292,16 @@ worker `NODE_OPTIONS=--max-old-space-size=<MB>`.
 - There's no rebuild without a gap: "Reindex all" runs with the API up, so a
   crate drops out of the API while its job runs.
 - A change to the search fields needs a maintenance window: delete the search
-  index and index every crate again (see [Running it](#running-it)).
+  index and index every crate again (see [Running it](#running-it)). Labelled
+  facets are such a change (see [Labelled facets](#labelled-facets)).
 - Only the first 1,000,000 bytes of a `text/*` file are searchable; a file cut
   short is logged.
 - Only an entity's earliest `dateCreated` is indexed, so a date filter or sort
   on it matches that date alone.
 - A changed parent crate leaves the crates under it stale (their
   `rootCollection`, and what they add to the aggregates of the collections
-  above them) until they are reindexed.
+  above them) until they are reindexed. A renamed top collection keeps its old
+  name as the Collection facet's label for the crates under it until then.
 - Entities' `Public` and `AuthorizationByApplication` labels, and which crate's
   copy of a shared entity wins, lag a change to `OPEN_LICENSES` until their
   crates are reindexed.
@@ -338,6 +340,7 @@ set.
 | `OPEN_LICENSES`                                            | none; always required                                 |
 | `DEFAULT_METADATA_LICENSE`                                 | none                                                  |
 | `DEFAULT_LICENSE`                                          | none                                                  |
+| `DEFAULT_LICENSE_NAME`                                     | none; required with `DEFAULT_LICENSE`                 |
 | `REMS_USER`, `REMS_KEY`, `REMS_ENDPOINT`, `ENROLLMENT_URL` | none                                                  |
 | `OIDC_UPSTREAM_ISSUER`                                     | none (sign-in is off)                                 |
 | `OIDC_UPSTREAM_CLIENT_ID`, `OIDC_UPSTREAM_CLIENT_SECRET`   | none                                                  |
@@ -367,6 +370,10 @@ metadata licence, and `DEFAULT_LICENSE` the root dataset's content licence,
 which every entity with none of its own or from a parent inherits. Most
 production crates have no metadata licence, so production needs
 `DEFAULT_METADATA_LICENSE`.
+
+The Licence facet labels a licence with its `name` in the crate, and
+`DEFAULT_LICENSE` with `DEFAULT_LICENSE_NAME`, which the API and worker refuse
+to start without when `DEFAULT_LICENSE` is set.
 
 `OPEN_LICENSES` lists the open licences, comma-separated: anyone may read
 what they cover, signed in or not, and the indexer labels entities under them
@@ -810,6 +817,17 @@ are set in `compose.yaml` and in the development `docker-compose.yml`; change
 each in both.
 
 ## Release notes
+
+### Labelled facets
+
+Facets for linked entities (Collection, Licence, Language, Communication Mode,
+Linguistic Genre, Annotation Type) give the entity's id as each value and its
+name as the label
+([ADR 0011](docs/adr/0011-facet-values-are-ids-with-labels.md)), Member Of is a
+filter rather than a facet, and basic search matches language names. This
+changes the search fields: delete the search index and index every crate again
+after upgrading, as in [The indexer redesign](#the-indexer-redesign). Set
+`DEFAULT_LICENSE_NAME` wherever `DEFAULT_LICENSE` is set.
 
 ### The indexer redesign
 

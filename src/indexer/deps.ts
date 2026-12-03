@@ -14,7 +14,12 @@ export const indexerDeps = (repository: StorageRoot, opensearch: Client): Indexe
   repository,
   opensearch,
   search: createSearchBackend(opensearch),
-  licences: { defaultLicense: config.defaultLicense, defaultMetadataLicense: config.defaultMetadataLicense, isOpenLicence },
+  licences: {
+    defaultLicense: config.defaultLicense,
+    defaultLicenseName: config.defaultLicenseName,
+    defaultMetadataLicense: config.defaultMetadataLicense,
+    isOpenLicence,
+  },
 });
 
 /**

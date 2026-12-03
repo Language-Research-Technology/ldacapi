@@ -117,12 +117,15 @@ export const ocflStorage = ({ crates, source }: { crates?: Crate[]; source?: (sc
 };
 
 /** The app over a new OCFL repository (see `ocflStorage`), everything emptied after the file's tests */
-export const ocflTestbed = (...crates: Crate[]) => {
+export const ocflTestbed = (...crates: Crate[]) => ocflTestbedWith({}, ...crates);
+
+/** `ocflTestbed`, with `env` set while configuration is read */
+export const ocflTestbedWith = (env: Record<string, string>, ...crates: Crate[]) => {
   const { ocflRoot } = ocflStorage({ crates });
   let started: Awaited<ReturnType<typeof buildTestApp>>;
 
   beforeAll(async () => {
-    started = await buildTestApp({ OCFL_ROOT: ocflRoot(), LOG_LEVEL: 'silent' }, { ocfl: true });
+    started = await buildTestApp({ ...env, OCFL_ROOT: ocflRoot(), LOG_LEVEL: 'silent' }, { ocfl: true });
   });
 
   afterAll(async () => {

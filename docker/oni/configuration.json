@@ -91,7 +91,7 @@
       },
       "searchDetails": [
         {
-          "field": "Language",
+          "field": "language",
           "label": "Language"
         }
       ]
@@ -314,10 +314,6 @@
       {
         "display": "Collection",
         "name": "rootCollection"
-      },
-      {
-        "display": "Member Of",
-        "name": "memberOf"
       },
       {
         "display": "License",

@@ -316,6 +316,25 @@ describe('loadConfig', () => {
     });
   });
 
+  describe('DEFAULT_LICENSE_NAME', () => {
+    const DEFAULT_LICENSE = 'https://example.org/licenses/default';
+
+    it('is required with DEFAULT_LICENSE', () => {
+      expect(() => load({ DEFAULT_LICENSE })).toThrow(/DEFAULT_LICENSE_NAME/);
+    });
+
+    it('names the default licence', () => {
+      const config = load({ DEFAULT_LICENSE, DEFAULT_LICENSE_NAME: 'Default' });
+
+      expect(config.defaultLicense).toBe(DEFAULT_LICENSE);
+      expect(config.defaultLicenseName).toBe('Default');
+    });
+
+    it('is not needed without DEFAULT_LICENSE', () => {
+      expect(load({}).defaultLicenseName).toBe('');
+    });
+  });
+
   it('rejects an unknown NODE_ENV', () => {
     expect(() => load({ NODE_ENV: 'staging' })).toThrow();
   });

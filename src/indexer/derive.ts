@@ -1,4 +1,4 @@
-import type { GeoPoint } from 'arocapi';
+import type { GeoPoint, LabelledValue } from 'arocapi';
 import { type Entity, type RawEntity, ROCrate, Utils } from 'ro-crate';
 import type { AccessControl } from '../access/access-control.ts';
 import type { EntityMeta } from '../entity-meta.ts';
@@ -9,7 +9,11 @@ import type { Document } from '../search-backend.ts';
 export type DeriveFacts = {
   /** The collections above the crate's root, each a parent crate's root, nearest first: the last is its top collection */
   parentCrates: readonly string[];
+  /** Each parent crate's name, by its id */
+  parentNames: ReadonlyMap<string, string | undefined>;
   defaultLicense: string;
+  /** What the Licence facet calls the default licence */
+  defaultLicenseName: string;
   defaultMetadataLicense: string;
   isOpenLicence: (licenseId: string) => boolean;
   /** The size of each file the repository holds for the crate, by its path in the crate */
@@ -132,6 +136,33 @@ const labels = (entity: Entity, property: string) => {
   return [...new Set(found.filter((v): v is string => !!v))];
 };
 
+/**
+ * A facet value: a linked entity with an absolute IRI as its id, labelled by its name; anything else (a crate-local
+ * entity, a string) its name or itself, labelled the same, so each crate's `#english` is one value
+ */
+function labelledValue(value: unknown): LabelledValue | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return typeof value === 'string' && value ? { value, label: value } : undefined;
+  }
+  const { name, '@id': id, '@value': literal } = value as { name?: unknown[]; '@id'?: string; '@value'?: unknown };
+  const label = [name?.[0], literal, id].find((v): v is string => typeof v === 'string' && v !== '');
+  if (label) {
+    return id && isAbsoluteIri(id) ? { value: id, label } : { value: label, label };
+  }
+}
+
+/** The facet values of a property, one per value */
+const labelled = (entity: Entity, property: string) => {
+  const found = new Map<string, LabelledValue>();
+  for (const value of (entity[property] ?? []) as unknown[]) {
+    const labelledAs = labelledValue(value);
+    if (labelledAs && !found.has(labelledAs.value)) {
+      found.set(labelledAs.value, labelledAs);
+    }
+  }
+  return [...found.values()];
+};
+
 const DATE = /^\d{4}(-\d{2}(-\d{2}([Tt ]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})?)?)?)?$/;
 
 /** The start of each date or date range (`2001/2005`) */
@@ -217,6 +248,9 @@ function parentCandidates(entity: Entity): string[] {
   }
   return [];
 }
+
+/** The name of a crate's root */
+export const crateName = (crate: ROCrate) => firstStringOrId(crate.root.name);
 
 /** The collection a crate's root is a member of, if any other */
 export function parentCollection(crate: ROCrate): string | undefined {
@@ -398,6 +432,9 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
   };
 
   const topCollection = facts.parentCrates.at(-1) ?? crateId;
+  const topCollectionName = (topCollection === crateId ? crateName(crate) : facts.parentNames.get(topCollection)) ?? topCollection;
+  const licenceValue = (licenseId: string) =>
+    labelledValue(crate.getEntity(licenseId) ?? { '@id': licenseId, name: licenseId === facts.defaultLicense ? [facts.defaultLicenseName] : [] });
   const source = sourceOf(crate, crateLicense);
   const entities: DerivedEntity[] = [];
   const prefix = `${crateId}/`;
@@ -421,11 +458,13 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
     const [datePublished] = dates(entity, 'datePublished');
     const [dateCreated] = dates(entity, 'dateCreated').sort();
     const point = location(entity);
-    const language = labels(entity, 'inLanguage');
-    const communicationMode = labels(entity, 'ldac:communicationMode');
+    const language = labelled(entity, 'inLanguage');
+    const communicationMode = labelled(entity, 'ldac:communicationMode');
     const mediaType = labels(entity, 'encodingFormat');
     if (!UNPLACED.has(type)) {
-      placed.push({ id, counted: COUNTED[type] as Counted, memberOf, values: { language, communicationMode, mediaType } });
+      // Oni shows the languages, and filters the Communication Mode facet on the modes
+      const values = { language: language.map(({ label }) => label), communicationMode: communicationMode.map(({ value }) => value), mediaType };
+      placed.push({ id, counted: COUNTED[type] as Counted, memberOf, values });
     }
     const cratePath = (id.startsWith(prefix) && crateRelativePath(id.slice(prefix.length))) || undefined;
     const heldSize = cratePath === undefined ? undefined : facts.heldFiles.get(cratePath);
@@ -464,12 +503,12 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
         recordType: classLabel(entityType),
         inLanguage: language,
         communicationMode,
-        linguisticGenre: labels(entity, 'ldac:linguisticGenre'),
-        annotationType: labels(entity, 'ldac:annotationType'),
+        linguisticGenre: labelled(entity, 'ldac:linguisticGenre'),
+        annotationType: labelled(entity, 'ldac:annotationType'),
         encodingFormat: mediaType,
-        ...(rootCollection && { rootCollection }),
+        ...(rootCollection && { rootCollection: { value: rootCollection, label: topCollectionName } }),
         ...(memberOf && { memberOf }),
-        license: contentLicenseId,
+        license: licenceValue(contentLicenseId),
         ...(datePublished && { datePublished }),
         ...(dateCreated && { dateCreated }),
         temporalCoverage: dates(entity, 'temporalCoverage'),
@@ -483,7 +522,7 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
   }
   return {
     crateId,
-    name: firstStringOrId(crate.root.name) ?? null,
+    name: crateName(crate) ?? null,
     openMetadata: facts.isOpenLicence(metadataLicense),
     entities,
     aggregates: aggregates(placed, facts.parentCrates),
