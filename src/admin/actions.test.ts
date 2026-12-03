@@ -135,7 +135,7 @@ describe('asking for crates to be indexed', () => {
     ]);
   });
 
-  it('offers a crate with crates under it the actions on them all', async () => {
+  it('offers to include the crates under a crate, unticked, only where there are some', async () => {
     await started.indexQueue.index(BUNDLED);
     await started.indexQueue.index(UNDER);
     await started.indexQueue.index(PEOPLE);
@@ -143,16 +143,10 @@ describe('asking for crates to be indexed', () => {
 
     const { body } = await browser.get('/admin/');
 
-    const unders = [
-      ...body.matchAll(
-        /<form [^>]*action="\/admin\/(\w+)"[^>]*><input type="hidden" name="crateId" value="([^"]+)">(?:<input type="hidden" name="force" value="true">)?<input type="hidden" name="under"/g,
-      ),
-    ];
-    expect(unders.map(([, action, crateId]) => [action, crateId])).toEqual([
-      ['index', BUNDLED],
-      ['index', BUNDLED],
-      ['delete', BUNDLED],
-    ]);
+    const forms = [...body.matchAll(/<form [^>]*class="action-form[\s\S]*?<\/form>/g)].map(([form]) => form);
+    const offering = forms.filter((form) => form.includes('name="under"'));
+    expect(offering.map((form) => form.match(/name="crateId" value="([^"]+)"/)?.[1])).toEqual([BUNDLED]);
+    expect(offering[0]).toMatch(/<input type="checkbox" name="under" value="true"(?![^>]* checked)[^>]*>Include 1 crate under it/);
   });
 
   it('adds nothing when asked again while the crate waits', async () => {
@@ -246,12 +240,12 @@ describe('asking for a crate’s indexes to be deleted', () => {
     const browser = await signIn();
     const page = await browser.get('/admin/');
 
-    const deletes = [...page.body.matchAll(/<form [^>]*action="\/admin\/delete"[^>]*>/g)].map(([form]) => form);
+    const deletes = [...page.body.matchAll(/<button [^>]*formaction="\/admin\/delete"[^>]*>/g)].map(([button]) => button);
     expect(deletes).toHaveLength(3);
     for (const form of deletes) {
       expect(form).toMatch(/data-confirm="[^"]+"/);
     }
-    expect((await browser.get('/admin/admin.js')).body).toMatch(/\[data-confirm\][\s\S]*confirm\(/);
+    expect((await browser.get('/admin/admin.js')).body).toMatch(/submitter\.dataset[\s\S]*confirm\(/);
   });
 });
 

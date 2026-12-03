@@ -117,6 +117,33 @@ describe('the crate tree', () => {
     expect(body.body).not.toContain('<script>alert');
   });
 
+  it.each([
+    ['a collection', 'http://pcdm.org/models#Collection', 'Collection'],
+    ['an object', 'http://pcdm.org/models#Object', 'Object'],
+    ['a crate not in the database index', undefined, 'Type not known until indexed'],
+  ])('marks %s with its icon', async (_, entityType, label) => {
+    if (entityType) {
+      const licences = { metadataLicenseId: 'licence', contentLicenseId: 'licence' };
+      await started.prisma.entity.create({ data: { id: BUNDLED, name: 'Bundled', description: '', entityType, ...licences } });
+    }
+
+    const { page: body } = await page();
+
+    const row = body.body.slice(body.body.indexOf(`data-id="${BUNDLED}"`));
+    expect(row.match(/role="img" aria-label="([^"]+)"/)?.[1]).toBe(label);
+  });
+
+  it('collapses the crates under a crate, saying how many there are and which aren’t indexed', async () => {
+    await stage(A, 'A', { indexedVersion: 1 });
+    await stage(`${A}/one`, 'One', { indexedVersion: 1 });
+    await stage(`${A}/two`, 'Two', {}, { status: 'failed' });
+
+    const { page: body } = await page();
+
+    expect(body.body).not.toMatch(/<details[^>]* open/);
+    expect(find(crateTree(body.body), A)?.row).toMatch(/ 2 crates 1 failed$/);
+  });
+
   it('has a filter box run by a script the CSP allows', async () => {
     const { browser, page: body } = await page();
 

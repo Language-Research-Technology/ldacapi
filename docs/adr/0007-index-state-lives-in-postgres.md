@@ -17,7 +17,7 @@ Index state is kept in our own Postgres tables, beside the database index.
 - Deleting a crate's indexes keeps its record, as not indexed. A record is removed only when a job finds its crate is gone from the repository and no other job for it has been asked for.
 - A job that succeeds is removed; its result is the record. A failed job keeps its error until the next job for that crate finishes: success removes it, a new failure replaces it. Deleting everything removes every failed job.
 - Each worker, and each CLI command while it works the queue, records a heartbeat. A job whose worker has gone silent is returned to the queue.
-- The admin pages read these tables and never the repository. A crate's index state is derived from its jobs and its record.
+- The admin pages read these tables, and whether a crate is a collection or an object from the database index, and never the repository. A crate's index state is derived from its jobs and its record.
 
 ## Consequences
 
