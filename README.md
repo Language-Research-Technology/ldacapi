@@ -1,9 +1,17 @@
 # huexolotl
 
-The [Language Data Commons of Australia](https://www.ldaca.edu.au/) (LDaCA)
-RO-Crate API. It serves RO-Crates over the
-[RO-Crate API specification](https://ro-crate-api.crate-works.org/), with
-[Oni](https://github.com/crate-works/oni) as its web front end.
+A ready-to-run server for the
+[RO-Crate API](https://ro-crate-api.crate-works.org/), with
+[Oni](https://github.com/crate-works/oni) as its web front end. It is
+opinionated: crates live in [OCFL](https://ocfl.io/), search runs on OpenSearch,
+and indexing, sign-in and admin pages are included.
+
+It was built for the
+[Language Data Commons of Australia](https://www.ldaca.edu.au/) (LDaCA), and
+anyone can run it with collections that follow the
+[LDaC metadata profile](https://w3id.org/ldac/profile). Collections and objects
+that don't declare the profile aren't indexed. For other metadata, build on
+[arocapi](https://github.com/crate-works/arocapi) instead.
 
 ## How it fits together
 
@@ -35,7 +43,7 @@ configures them as follows:
   ([licence checks against an external authority](https://arocapi.crate-works.org/strategies/access/#licence-checks-against-an-external-authority));
   see [Licences](#licences) (`src/auth.ts`).
 
-huexolotl adds what LDaCA needs on top (terms as in [GLOSSARY.md](GLOSSARY.md)):
+huexolotl adds the rest of the server on top (terms as in [GLOSSARY.md](GLOSSARY.md)):
 
 - **OCFL repository**: each crate is one [OCFL](https://ocfl.io/) object on
   disk, imported with `pnpm crates:import` (`src/repository/`).
