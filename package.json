@@ -60,7 +60,7 @@
     "@opensearch-project/opensearch": "^3.10.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
-    "arocapi": "5.0.0",
+    "arocapi": "5.1.0",
     "eta": "^4.6.1",
     "fastify": "^5.12.8",
     "jose": "^6.2.19",
