@@ -1,0 +1,76 @@
+---
+title: Admin pages
+description: Turn on the admin pages, choose who can use them, and see what each action does.
+sidebar:
+  order: 3
+---
+
+The admin pages show whether each crate is indexed, which means people can find it by browsing and searching. Admins can
+index crates again or delete their indexes. Nothing on these pages changes your crates.
+
+## Turn them on
+
+The admin pages need [sign-in](/configure/sign-in/) and a hostname of their own, such as `admin.data.example.org`. Files
+in your crates are served from the main hostname, so a separate one keeps any script in them away from the admin pages.
+
+With Docker Compose, set `ADMIN_DOMAIN` in `.env` to that hostname and point its DNS at your host. The admin pages are
+then at `https://<ADMIN_DOMAIN>/admin/`.
+
+If you use your own reverse proxy:
+
+- Set `ADMIN_ORIGIN` to the hostname with `https://` in front and no path, such as `https://admin.data.example.org`.
+- Send that hostname to the API, and pass the browser's `Host` header through unchanged. huexolotl uses it to tell the
+  admin pages from the rest, and ignores `X-Forwarded-Host`.
+
+If the pages aren't found, look for a warning in the API's log that says why they are off.
+
+## Choose the admins
+
+1. Ask the person to open the admin pages and sign in. They see a page saying they aren't an admin, with their `sub`, the
+   id your identity provider gives them.
+2. Add it to `ADMIN_USERS` in `huexolotl.env`, with commas between admins:
+
+   ```dotenv
+   ADMIN_USERS=http://cilogon.org/serverA/users/1234,http://cilogon.org/serverA/users/5678
+   ```
+
+3. Run `docker compose up -d`.
+
+To remove an admin, take them out of the list and run it again. They lose access at once. Admins sign in again every 8
+hours.
+
+## Find a crate
+
+The crates page counts the crates in each [state](/operate/indexing/#index-states) at the top, and
+shows a failed crate's error beside it. An icon tells collections from objects.
+
+A crate is under another when its id is the other's id followed by `/` and more. For example,
+`https://example.org/birdsong/dawn` is under `https://example.org/birdsong`. Those crates are folded away below it, with a
+count of any that aren't indexed. Select the count to open them, or filter by name.
+
+A crate is listed once someone has asked to index it. If yours is missing, choose **Index all**.
+
+## What each action does
+
+These are beside each crate. To include the crates under it, tick the box below the buttons first.
+
+| Action | What it does |
+| --- | --- |
+| **Index** | Indexes the crate if it has changed since it was last indexed. |
+| **Reindex** | Deletes the crate's indexes and builds them again, even if it hasn't changed. |
+| **Delete** | Deletes the crate's indexes. People can't find it until you index it again. |
+
+These are at the top of the page, and cover every crate:
+
+| Action | What it does |
+| --- | --- |
+| **Index all** | Indexes every crate in the repository that is new or has changed, and deletes the indexes of any that have gone from it. |
+| **Reindex all** | The same, but also builds the indexes of unchanged crates again. |
+| **Delete all** | Deletes every index, cancels the work that is waiting and clears every failure. People can't find anything until you choose **Index all**. |
+
+A crate disappears from your site while it is being reindexed, so choose a quiet time for **Reindex all**.
+
+Each action waits in a queue for a worker, the part of huexolotl that builds the indexes. The page reloads itself until
+the work is done. If it says no worker is running, start one with `docker compose up -d worker`.
+
+huexolotl logs each action with the `sub` of the admin who asked for it.

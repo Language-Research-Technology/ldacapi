@@ -1,0 +1,87 @@
+---
+title: Importing crates
+description: Copy folders of RO-Crates into the repository, and find out why one was left out.
+sidebar:
+  order: 1
+---
+
+Importing copies crates from a folder into the repository, then indexes them so that people can find them. Check them
+against [Preparing your crates](/introduction/preparing-your-crates/) first.
+
+In the directory that holds `compose.yaml`, with your own path in place of `/path/to/crates`:
+
+```sh
+docker compose run --rm -v /path/to/crates:/import:ro api pnpm crates:import --mode sync /import
+```
+
+The command ends with a count of the crates it indexed, and an error for each that
+[failed](/operate/indexing/#when-a-crate-fails). It doesn't change your folder,
+which uid 1000 must be able to read.
+
+If you don't use Docker Compose, see [Running a command](/reference/commands/#running-a-command).
+
+## Choose a mode
+
+`--mode` decides what happens to files that are in the repository but not in your folder:
+
+| Mode | What it does | Use it when |
+| --- | --- | --- |
+| `sync` | Makes each crate match its folder, removing files the folder doesn't have | Each folder holds the whole crate |
+| `add` | Adds new files and replaces changed ones, removing none | Each folder holds only new or changed files |
+
+With `add`, each folder still needs a complete `ro-crate-metadata.json`, as it replaces the one in the repository.
+
+Both modes keep every earlier version of a crate, and neither deletes a crate. A crate whose folder hasn't changed gets no
+new version.
+
+## Which folders are crates
+
+Every folder with a `ro-crate-metadata.json` file is one crate, at any depth, including the folder you import. A crate can
+have other crates inside it:
+
+```text
+birdsong/
+├── ro-crate-metadata.json         the birdsong crate
+├── map.png                        part of the birdsong crate
+└── recordings/
+    ├── notes.txt                  part of the birdsong crate
+    └── dawn/
+        ├── ro-crate-metadata.json     the dawn crate
+        └── dawn.wav                   part of the dawn crate
+```
+
+Each file goes into one crate only, so the birdsong crate leaves out the `dawn` folder.
+
+## What is skipped
+
+An import can leave these out and still succeed:
+
+- **Hidden files and folders**, whose names start with `.`, such as `.git`. Each gets a warning, except those macOS
+  creates, such as `.DS_Store`.
+- **Symlinks**, which the import never follows. Each gets a warning.
+- **Folders that aren't in a crate and have no crate inside them**, with a warning.
+
+If the repository already holds files that an import skips, `sync` removes them from the crate's new version. Earlier
+versions keep them.
+
+These problems make the command fail at the end, after it has imported the other crates:
+
+| Problem | What to do |
+| --- | --- |
+| A folder can't be read | Let uid 1000 read it |
+| A crate's metadata can't be read | Check that its `ro-crate-metadata.json` is valid |
+| A crate's root id isn't an absolute IRI | [Give the crate an id](/introduction/preparing-your-crates/#give-the-crate-an-id) |
+| Several crates have the same root id | Give each crate its own id. Until then, none of them is imported |
+
+Once you have fixed the problem, run the same command again.
+
+## Import now, index later
+
+Add `--no-index` to import without indexing, such as when you fill a new repository before starting the service. Then
+[index every crate](/operate/indexing/#ask-for-crates-to-be-indexed).
+
+## Use a repository you already have
+
+If your crates are already in an OCFL repository, you don't need to import them. Set `OCFL_DIR` in `.env` to its
+directory, then [index every crate](/operate/indexing/#ask-for-crates-to-be-indexed). Each crate must be stored under its
+root id.

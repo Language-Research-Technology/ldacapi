@@ -1,0 +1,113 @@
+---
+title: Environment variables
+description: Every setting huexolotl accepts, with its default and when it is required.
+sidebar:
+  order: 1
+---
+
+huexolotl takes all its settings from environment variables. If a required one is missing, or one has an invalid value,
+it refuses to start and names the variable. It treats an empty value as not set.
+
+With Docker Compose, put them in `huexolotl.env`, without quotes around the values, and run `docker compose up -d` to
+apply a change. The API and the worker need the same settings, and so do the commands that import and index crates.
+
+The defaults below are those of the Docker image.
+
+## Services and storage
+
+Docker Compose sets the first two for you.
+
+| Variable | What it sets | Default |
+| --- | --- | --- |
+| `DATABASE_URL` | The Postgres database, such as `postgresql://user:password@host:5432/huexolotl`. | Required |
+| `OPENSEARCH_URL` | The OpenSearch server, such as `http://opensearch:9200`. | Required |
+| `OCFL_ROOT` | The directory that holds your repository. In the image, mount yours at `/ocfl` instead of changing this. | `/ocfl` |
+| `ENTITY_INDEX` | The name of the search index in OpenSearch. | `entities` |
+
+## The API's server
+
+| Variable | What it sets | Default |
+| --- | --- | --- |
+| `HUEXOLOTL_HOST` | The address the API listens on. Leave it alone in the image, or its health check fails. | `0.0.0.0` |
+| `HUEXOLOTL_PORT` | The port the API listens on. | `8080` |
+| `HUEXOLOTL_MAX_PARAM_LENGTH` | The longest id the API accepts in a URL, in characters. | `500` |
+| `LOG_LEVEL` | How much to log: `trace`, `debug`, `info`, `warn`, `error`, `fatal` or `silent`. | `info` |
+| `NODE_ENV` | Leave it alone. Other values are for development. | `production` |
+
+## Licences
+
+See [Licences and access](/configure/licences/).
+
+| Variable | What it sets | Default |
+| --- | --- | --- |
+| `OPEN_LICENSES` | The ids of the licences anyone can read under, separated by commas. | Required |
+| `DEFAULT_METADATA_LICENSE` | The metadata licence of crates that have none. | None |
+| `DEFAULT_LICENSE` | The content licence of crates that have none. | None |
+| `DEFAULT_LICENSE_NAME` | The name people see for `DEFAULT_LICENSE`. | Required with `DEFAULT_LICENSE` |
+| `REMS_ENDPOINT` | The REMS API, such as `https://rems.example.org/api`. Without it, only open licences give access. | None |
+| `REMS_USER` | The REMS user that looks up entitlements. | None |
+| `REMS_KEY` | The API key for REMS. | None |
+| `ENROLLMENT_URL` | Where people apply for a licence. An `https` URL containing `{licenseId}`. | None |
+
+`REMS_ENDPOINT` needs `REMS_USER` and `REMS_KEY` too, but huexolotl doesn't check them when it starts. Without them, it
+refuses everything that isn't under an open licence, and logs an error.
+
+## Sign-in
+
+See [Sign-in](/configure/sign-in/). Setting `OIDC_UPSTREAM_ISSUER` turns sign-in on, and you then need the settings marked
+"Required for sign-in". Docker Compose sets `OIDC_ISSUER` and `OIDC_CLIENTS` for you.
+
+| Variable | What it sets | Default |
+| --- | --- | --- |
+| `OIDC_UPSTREAM_ISSUER` | The upstream provider's issuer, an `https` URL. | None |
+| `OIDC_UPSTREAM_CLIENT_ID` | huexolotl's client id at the upstream provider. | Required for sign-in |
+| `OIDC_UPSTREAM_CLIENT_SECRET` | huexolotl's client secret there. | Required for sign-in |
+| `OIDC_ISSUER` | The public address of your repository: `https://` and a hostname, with no path. | Required for sign-in |
+| `OIDC_CLIENTS` | The [apps](/configure/sign-in/#add-an-app) that can sign people in, as a JSON array with at least one. | Required for sign-in |
+| `OIDC_SIGNING_KEYS` | The [keys](/configure/sign-in/#rotate-the-keys) that sign tokens, as a JSON Web Key Set of private RSA keys. Each needs a `kid`, and `RS256` as its `alg`. | Required for sign-in |
+| `OIDC_COOKIE_KEYS` | The keys that sign cookies, separated by commas. Each is at least 32 characters. | Required for sign-in |
+
+## Admin pages
+
+See [Admin pages](/configure/admin-pages/). Docker Compose sets `ADMIN_ORIGIN` for you.
+
+| Variable | What it sets | Default |
+| --- | --- | --- |
+| `ADMIN_ORIGIN` | Their address: `https://` and a hostname, with no path. It must differ from `OIDC_ISSUER`. | Required for the admin pages |
+| `ADMIN_USERS` | The `sub` of each admin, separated by commas. Without it, nobody is an admin. | None |
+
+## Docker Compose's own settings
+
+Docker Compose reads these from `.env`, next to `compose.yaml`.
+
+| Variable | What it sets | Default |
+| --- | --- | --- |
+| `DOMAIN` | Your repository's hostname. The Downloader is at `downloader.` in front of it. | Required |
+| `ADMIN_DOMAIN` | The admin pages' hostname. | Required |
+| `ACME_EMAIL` | Your email address, for the Let's Encrypt account that provides HTTPS certificates. | Required |
+| `POSTGRES_PASSWORD` | The database's password. | Required |
+| `DOWNLOADER_CLIENT_SECRET` | The secret the Downloader signs people in with. | Required |
+| `DOWNLOADER_S3_SECRET` | The Downloader's key to the storage for its zips. | Required |
+| `DATA_DIR` | Where the database, search index and certificates are kept. Use a local disk. | Required |
+| `OCFL_DIR` | Where your repository is kept. | Required |
+| `DOWNLOADS_DIR` | Where the Downloader's zips are kept. | Required |
+| `OPENSEARCH_HEAP` | OpenSearch's memory for its own use. Set it to about half of what you can give OpenSearch. | `1g` |
+
+## The Downloader's settings
+
+These go in `downloader.env`. See [Downloader](/configure/downloader/). `compose.yaml` sets the rest of
+[the Downloader's own settings](https://downloader.crate-works.org/self-hosting/).
+
+| Variable | What it sets | Default |
+| --- | --- | --- |
+| `SESSION_SECRET` | A secret of at least 32 characters. | Required |
+| `EMAIL_FROM` | The sender of the emails. | Required |
+| `SMTP_URL` | The [server](/configure/downloader/#email) that sends the emails. | Required |
+| `SENTRY_DSN` | Where to report errors, if you use Sentry. | None |
+
+<style>{`
+  .sl-markdown-content td:nth-child(2) {
+    min-width: 14rem;
+    overflow-wrap: anywhere;
+  }
+`}</style>

@@ -1,0 +1,3 @@
+# Makes this folder its own pnpm project, so its dependencies stay out of the API's lockfile and Docker image.
+allowBuilds:
+  sharp: false

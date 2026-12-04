@@ -1,0 +1,115 @@
+---
+title: Sign-in
+description: Connect your identity provider, add apps that sign people in, and rotate the keys.
+sidebar:
+  order: 2
+---
+
+People sign in with an account they already have, at an identity provider such as [CILogon](https://www.cilogon.org/) or
+the [Australian Access Federation](https://aaf.edu.au/). huexolotl calls it the upstream provider, and can use any that
+supports OpenID Connect (OIDC).
+
+huexolotl then signs them in to Oni, the Downloader and the admin pages itself, so the upstream provider only needs to
+know about huexolotl. Without an upstream provider, sign-in is off and people can read only what is under an open licence.
+
+## Connect the upstream provider
+
+1. Register huexolotl as a client at the provider, with this redirect URI, where `<DOMAIN>` is your repository's hostname:
+
+   ```text
+   https://<DOMAIN>/oauth/callback
+   ```
+
+   Allow it the `openid`, `profile` and `email` scopes. The [Downloader](/configure/downloader/) needs people's email
+   addresses, so the provider must put them in the ID token.
+
+2. Put the provider's issuer URL, and the client id and secret it gave you, in `huexolotl.env`:
+
+   ```dotenv
+   OIDC_UPSTREAM_ISSUER=https://cilogon.org
+   OIDC_UPSTREAM_CLIENT_ID=your-client-id
+   OIDC_UPSTREAM_CLIENT_SECRET=your-client-secret
+   ```
+
+   If you don't use Docker Compose, you must also [set `OIDC_ISSUER` and `OIDC_CLIENTS`](/install/docker-image/#configure-it).
+
+3. Add the keys that sign people's tokens and cookies, unless `huexolotl.env` already has them:
+
+   ```sh
+   docker compose run --rm --no-deps api pnpm -s generate-keys >> huexolotl.env
+   ```
+
+4. Apply the changes, then sign in through Oni to check:
+
+   ```sh
+   docker compose up -d
+   ```
+
+If sign-in fails, look at the API's log with `docker compose logs api`. An error naming `OIDC_UPSTREAM_ISSUER` means
+huexolotl couldn't reach the provider at that address. It tries again the next time someone signs in.
+
+## Add an app
+
+Each app that signs people in through huexolotl is a client in `OIDC_CLIENTS`, a list in JSON. The Docker Compose setup
+already lists Oni and the Downloader in `compose.yaml`. Add others there, as it overrides `OIDC_CLIENTS` in
+`huexolotl.env`. The admin pages don't need an entry.
+
+| Field | What it is |
+| --- | --- |
+| `client_id` | A name for the app. |
+| `redirect_uris` | Where people can be sent back to after signing in. |
+| `post_logout_redirect_uris` | Optional. Where people can be sent back to after signing out. |
+| `client_secret` | Optional. A secret for apps that run on a server. Leave it out for apps that run in the browser, which must use PKCE instead. |
+
+For example, this is Oni's entry. In `huexolotl.env`, write the list on one line:
+
+```json
+[
+  {
+    "client_id": "oni",
+    "redirect_uris": ["https://data.example.org/auth/callback"],
+    "post_logout_redirect_uris": ["https://data.example.org/"]
+  }
+]
+```
+
+Apps find everything else they need at `https://<DOMAIN>/.well-known/openid-configuration`.
+
+## Connect Oni yourself
+
+The Docker Compose setup does this for you. If you run Oni another way, set these in its configuration:
+
+| Setting | Value |
+| --- | --- |
+| `api.oidc.endpoint` | The same as huexolotl's `OIDC_ISSUER`, such as `https://data.example.org` |
+| `api.oidc.clientId` | Oni's `client_id` in `OIDC_CLIENTS` |
+| `api.rocrate.usesTokenCookie` | `true` |
+
+Serve Oni and the API from the same hostname. Browsers can't send a sign-in token with a download or a media player, so
+Oni keeps it in a cookie, which huexolotl accepts only from its own site. Without this, people can't download or play
+restricted files in Oni.
+
+## Rotate the keys
+
+Two settings hold keys, and the first key in each does the signing. The others only check what they signed earlier, so
+you can replace a key without signing everyone out. Print a new pair with:
+
+```sh
+docker compose run --rm --no-deps api pnpm -s generate-keys
+```
+
+**To replace the signing key**, copy the new key, the part inside `"keys":[…]`, to the front of the list in
+`OIDC_SIGNING_KEYS`. Keep the old one after it:
+
+```dotenv
+OIDC_SIGNING_KEYS={"keys":[{…new key…},{…old key…}]}
+```
+
+Run `docker compose up -d`. Remove the old key after 8 hours, then run it again. People's access lasts 15 minutes per
+token, but an admin who signed in with the old key needs it to sign out.
+
+**To replace the cookie key**, put the new one at the front of `OIDC_COOKIE_KEYS`, with a comma before the old one, and run
+`docker compose up -d`. Remove the old key after 30 days, which is how long people stay signed in. You can remove it
+sooner if you don't mind people having to sign in again.
+
+If a key has leaked, remove it straight away instead.

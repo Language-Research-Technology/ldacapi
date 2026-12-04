@@ -1,0 +1,122 @@
+---
+title: Indexing
+description: Make crates ready to browse and search, and deal with those that fail.
+sidebar:
+  order: 2
+---
+
+People can find a crate once it is indexed. Indexing reads the crate from the repository, then records what is in it in
+Postgres, for browsing, and in OpenSearch, for searching.
+
+A **worker** does this in the background, one crate at a time. Each request to index a crate is a **job**, which waits in
+a queue until a worker is free.
+
+## Ask for crates to be indexed
+
+Importing crates indexes them, so you need to ask only when something else has changed, or after a failure. Either use
+the [admin pages](/configure/admin-pages/), or index every crate with a command:
+
+```sh
+docker compose run --rm api pnpm index
+```
+
+There are two ways to index a crate:
+
+- **Index** skips a crate whose latest version is already indexed.
+- **Reindex** deletes the crate's indexes and builds them again, changed or not. The command for it is
+  `pnpm index --force`.
+
+Both are safe to repeat. Reindex after you change a setting that the indexes depend on, such as
+[the open licences](/configure/licences/#choose-the-open-licences). A crate disappears from browsing and search while
+it is reindexed.
+
+## Index states
+
+The admin pages show one state for each crate:
+
+| State | What it means | What to do |
+| --- | --- | --- |
+| **not indexed** | The crate has no indexes | Index it |
+| **queued** | It is waiting for a worker | Wait. If the page says "No worker running", start one with `docker compose up -d worker` |
+| **indexing** | A worker is indexing it. The page shows how far it has got, updated every 30 seconds | Wait |
+| **deleting** | Its indexes are being deleted, or are about to be | Wait |
+| **indexed** | It is ready. The page shows its version, and how many entities and files it has | Nothing |
+| **failed** | Something went wrong. The page shows the error, and often the entity or file it was on | [Fix it](#when-a-crate-fails), then index it again |
+
+If a crate isn't listed, choose **Index all**, which lists every crate in the repository.
+
+## When a crate fails
+
+Any error fails the whole crate, so an indexed crate is always complete. The other crates carry on. huexolotl doesn't try
+a failed crate again by itself:
+
+1. Read the error on the admin pages, or at the end of the command's output.
+2. Fix the crate's folder and [import it](/operate/importing-crates/) again, which also indexes it. If the problem was a
+   setting, change the setting, run `docker compose up -d`, and index the crate.
+
+| The error says | What to do |
+| --- | --- |
+| The crate "has no metadata licence" or "has no licence" | [Set the licence](/introduction/preparing-your-crates/#set-the-licences) in the crate, or [a default](/configure/licences/#set-default-licences) for every crate |
+| An entity "is already held by" another crate, or is a different type in another crate | [Remove the clash](#when-two-crates-describe-the-same-thing) |
+| The root id "isn't an absolute IRI", or "isn't the id of the OCFL object holding it" | Another tool put the crate in the repository. Store it under [an id of its own](/introduction/preparing-your-crates/#give-the-crate-an-id) |
+| "Its worker died on each of 3 attempts" | The crate probably needs [more memory](#give-a-worker-more-memory) |
+
+For anything else, read the worker's log, which has more detail:
+
+```sh
+docker compose logs worker
+```
+
+For a line about every entity, set `LOG_LEVEL=debug` in `huexolotl.env` and run `docker compose up -d`.
+
+A file that the crate describes but doesn't contain isn't an error. People can find it, but can't preview or download it,
+and the log has a warning with the number of such files.
+
+## When two crates describe the same thing
+
+**People, organisations and software** can be in any number of crates, under the same id, such as an ORCID. huexolotl
+shows one crate's description, and never combines them. It prefers a crate whose metadata licence is open, then the crate
+whose id comes first alphabetically.
+
+**Collections, objects and files** belong to one crate. If a second crate describes one, that is a clash, and the second
+crate fails. So does a crate that uses an id for a different type of entity than another crate does. The error names the
+entity and both crates. To fix a clash:
+
+1. Choose the crate that should have the entity.
+2. Remove the entity from the other crate, or give it a different id there, and import that crate again.
+3. Index the crate that failed, if it is the one you chose.
+
+A crate can include a copy of a collection it belongs to. That isn't a clash, and huexolotl leaves the copy out.
+
+## Run more workers
+
+More workers index more crates at once. To run three:
+
+```sh
+docker compose up -d --scale worker=3
+```
+
+Use the same `--scale` each time you run `docker compose up`, or it goes back to one worker.
+
+Without Docker Compose, start more [worker containers](/reference/commands/#node-srcworkerts) with the same settings and
+repository. Workers never index the same crate at the same time.
+
+## Give a worker more memory
+
+A worker holds the metadata of a whole crate in memory. Its limit depends on the size of the host, and is about 2 GB on a
+host with 8 GB. To index a larger crate, set the limit in `huexolotl.env`, in megabytes, then run `docker compose up -d`:
+
+```dotenv
+NODE_OPTIONS=--max-old-space-size=4096
+```
+
+Each worker can use this much, so check that the host has enough for all of them.
+
+## If something stops
+
+- **Postgres or OpenSearch is down**: the worker pauses, and carries on once both are back.
+- **You stop a worker**: its job goes back in the queue, and the next worker starts it again.
+- **A worker crashes**: its job goes back in the queue after 5 minutes. A job whose worker crashes three times
+  fails. The admin pages say "No worker running" once every worker has been silent for 5 minutes.
+- **A worker won't start after an upgrade**: the search index may need
+  [rebuilding](/operate/upgrades-and-backups/#rebuild-the-indexes).

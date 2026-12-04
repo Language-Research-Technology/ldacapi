@@ -2,5 +2,6 @@
   "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
   // admin.js is served to browsers
   "entry": ["src/admin/public/admin.js"],
+  "ignore": ["website/**"],
   "tags": ["-lintignore"]
 }
