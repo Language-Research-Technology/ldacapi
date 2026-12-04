@@ -3,12 +3,16 @@ import type { FieldDeclarations, SearchDocument } from 'arocapi';
 import { OpenSearchBackend } from 'arocapi/search/opensearch';
 import { config } from './configuration.ts';
 
-const fields = {
+export const searchFields = {
   name: { type: 'text', label: 'Name', weight: 3, advanced: true, sort: true },
   description: { type: 'text', label: 'Description', advanced: true },
   text: { type: 'text', label: 'Text', advanced: true },
   entityType: { type: 'keyword', label: 'Entity Type', filter: true },
   recordType: { type: 'keyword', label: 'Record Type', facet: true },
+  'ards:gulyurr': { type: 'boolean' },
+  'ards:yuranhawuy': { type: 'boolean' },
+  "ards:dhaḻ'dhaḻ": { type: 'boolean' },
+  'ards:personImage': { type: 'boolean' },
   inLanguage: { type: 'keyword', label: 'Language', advanced: true, facet: true },
   communicationMode: { type: 'keyword', label: 'Communication Mode', facet: true },
   linguisticGenre: { type: 'keyword', label: 'Linguistic Genre', facet: true },
@@ -23,9 +27,9 @@ const fields = {
   location: { type: 'geo' },
 } as const satisfies FieldDeclarations;
 
-export type Document = SearchDocument<typeof fields>;
+export type Document = SearchDocument<typeof searchFields>;
 
-export const createSearchBackend = (client: Client) => OpenSearchBackend({ client, fields, indexName: config.search.entityIndex });
+export const createSearchBackend = (client: Client) => OpenSearchBackend({ client, fields: searchFields, indexName: config.search.entityIndex });
 
 export type SearchBackend = ReturnType<typeof createSearchBackend>;
 
@@ -39,6 +43,21 @@ export async function prepareSearchIndex(client: Client, search: SearchBackend) 
       template: { settings: { index: { auto_expand_replicas: '0-1', max_result_window: 100000 } } },
     },
   });
+  const addPersonImageMapping = async () => {
+    const { body: exists } = await client.indices.exists({ index: name });
+    if (!exists) {
+      return;
+    }
+    const { body } = await client.indices.getMapping({ index: name });
+    const properties = body[name]?.mappings?.properties ?? {};
+    if (!('ards:personImage' in properties)) {
+      await client.indices.putMapping({
+        index: name,
+        body: { properties: { 'ards:personImage': { type: 'boolean' } } },
+      });
+    }
+  };
+  await addPersonImageMapping();
   try {
     await search.createIndex();
   } catch (error) {
@@ -46,6 +65,7 @@ export async function prepareSearchIndex(client: Client, search: SearchBackend) 
     if ((error as { meta?: { body?: { error?: { type?: string } } } }).meta?.body?.error?.type !== 'resource_already_exists_exception') {
       throw error;
     }
+    await addPersonImageMapping();
     await search.createIndex();
   }
 }

@@ -1,7 +1,7 @@
 import cors from '@fastify/cors';
 import fastifySensible from '@fastify/sensible';
 import type { SearchBackend, StorageBackend } from 'arocapi';
-import arocapi, { AllVisibleEntityFilter, AllVisibleSearchFilter, errorHandler, notFoundHandler } from 'arocapi';
+import arocapi, { errorHandler, notFoundHandler } from 'arocapi';
 import { EntityMetaMetadata } from 'arocapi/storage/entity-meta';
 import Fastify, { type FastifyPluginAsync } from 'fastify';
 import pkg from '../package.json' with { type: 'json' };
@@ -14,6 +14,7 @@ import { logger } from './logger.ts';
 import { oidcProvider } from './oidc/provider.ts';
 import { oniEntityTransformer } from './oni.ts';
 import { prisma } from './prisma.ts';
+import { entityVisibilityFilter, searchVisibilityFilter } from './visibility.ts';
 
 type AppDeps = {
   search: SearchBackend;
@@ -47,8 +48,8 @@ export function buildApp({ search, storage, indexQueue }: AppDeps) {
         search,
         access,
         isAuthenticated,
-        entityVisibilityFilter: AllVisibleEntityFilter,
-        searchVisibilityFilter: AllVisibleSearchFilter,
+        entityVisibilityFilter,
+        searchVisibilityFilter,
         entityTransformers: [oniEntityTransformer(prisma)],
         storage: { metadata: EntityMetaMetadata(), content: storage },
       });

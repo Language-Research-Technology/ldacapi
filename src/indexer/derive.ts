@@ -1,7 +1,7 @@
 import type { GeoPoint } from 'arocapi';
 import { type Entity, ROCrate } from 'ro-crate';
 import type { AccessControl } from '../access/access-control.ts';
-import type { EntityMeta } from '../entity-meta.ts';
+import type { EntityMeta, VisibilityRule } from '../entity-meta.ts';
 import { entityId } from '../repository/entity-id.ts';
 import type { Document } from '../search-backend.ts';
 
@@ -14,6 +14,7 @@ export type DeriveFacts = {
   isOpenLicence: (licenseId: string) => boolean;
   /** The size of each file the repository holds for the crate, by its path in the crate */
   heldFiles: ReadonlyMap<string, number>;
+  visibilityRules?: readonly VisibilityRule[];
 };
 
 export type EntityRow = {
@@ -81,6 +82,7 @@ const PROFILES: Record<string, string> = {
   Person: 'https://w3id.org/ldac/profile#Person',
   Organization: 'https://w3id.org/ldac/profile#Organization',
   SoftwareApplication: 'https://w3id.org/ldac/profile#SoftwareApplication',
+  'pcdmw:FileSet': 'http://pcdm.org/works#FileSet',
 };
 
 /** Types of shared entities, whose root collection is always null */
@@ -246,8 +248,66 @@ function virtualCrate(crate: ROCrate, entity: Entity, id: string, license: strin
   return newCrate.toJSON();
 }
 
+/// The values of the properties the rules care about, from the virtual crate's root entity
+function visibilityValues(rocrate: unknown, rules: readonly VisibilityRule[]): Record<string, unknown> {
+  const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+  if (!isRecord(rocrate) || !Array.isArray(rocrate['@graph'])) {
+    throw new Error('Virtual RO-Crate has no graph');
+  }
+  const graph = rocrate['@graph'].filter(isRecord);
+  const descriptor = graph.find((item) => item['@id'] === 'ro-crate-metadata.json');
+  const about = descriptor && isRecord(descriptor.about) ? descriptor.about : undefined;
+  const aboutId = about?.['@id'];
+  if (typeof aboutId !== 'string') {
+    throw new Error('Virtual RO-Crate metadata descriptor has no about @id');
+  }
+  const target = graph.find((item) => item['@id'] === aboutId);
+  if (!target) {
+    throw new Error(`Virtual RO-Crate about target ${aboutId} is missing from its graph`);
+  }
+  const values: Record<string, unknown> = {};
+  for (const { property } of rules) {
+    if (Object.hasOwn(target, property)) {
+      values[property] = target[property];
+    }
+  }
+  return values;
+}
+
+// The values of the properties the rules care about, from the virtual crate's root entity, that are visible in the entity row
+function entityVisibilityValues(values: Record<string, unknown>, rules: readonly VisibilityRule[]): Record<string, unknown> {
+  const entityValues: Record<string, unknown> = {};
+  for (const { property, entityVisibility = true } of rules) {
+    if (entityVisibility && Object.hasOwn(values, property)) {
+      entityValues[property] = values[property];
+    }
+  }
+  return entityValues;
+}
+
+// The values of the properties the rules care about, from the virtual crate's root entity, that are visible in the search document
+function searchVisibilityValues(values: Record<string, unknown>, rules: readonly VisibilityRule[]): Record<string, boolean> {
+  const searchValues: Record<string, boolean> = {};
+  for (const { property, crateValue, searchValue } of rules) {
+    const sourceValues = values[property];
+    if (!Array.isArray(sourceValues)) {
+      continue;
+    }
+    if (crateValue.some((value) => sourceValues.includes(value))) {
+      searchValues[property] = searchValue;
+    } else if (crateValue.length === 1 && (crateValue[0] === 'true' || crateValue[0] === 'false')) {
+      const otherValue = crateValue[0] === 'true' ? 'false' : 'true';
+      if (sourceValues.includes(otherValue)) {
+        searchValues[property] = !searchValue;
+      }
+    }
+  }
+  return searchValues;
+}
+
 /** Every entity row, file row and search document a crate gives, by the derivation rules */
 export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
+  const visibilityRules = facts.visibilityRules ?? [];
   const crateId = crate.rootId;
   if (entityId(crateId, crateId) !== crateId) {
     throw new Error(`The crate's root id, ${crateId}, isn't an absolute IRI`);
@@ -314,6 +374,9 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
     if (unheldFile) {
       notHeld++;
     }
+    const rocrate = virtualCrate(crate, entity, id, crateLicense, unheldFile);
+    const visibilitySources = visibilityValues(rocrate, visibilityRules);
+    const visibility = entityVisibilityValues(visibilitySources, visibilityRules);
     entities.push({
       row: {
         id,
@@ -324,7 +387,7 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
         rootCollection,
         metadataLicenseId: metadataLicense,
         contentLicenseId,
-        meta: { rocrate: virtualCrate(crate, entity, id, crateLicense, unheldFile), accessControl },
+        meta: { rocrate, accessControl, visibility },
       },
       shared: UNPLACED.has(type),
       ...(type === 'File' && {
@@ -342,6 +405,7 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
         description: labels(entity, 'description'),
         entityType,
         recordType: classLabel(entityType),
+        ...searchVisibilityValues(visibilitySources, visibilityRules),
         inLanguage: language,
         communicationMode,
         linguisticGenre: labels(entity, 'ldac:linguisticGenre'),

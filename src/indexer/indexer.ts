@@ -6,6 +6,7 @@ import type { Client } from '@opensearch-project/opensearch';
 import type { IndexJobKind, PrismaClient } from '../generated/prisma/client.ts';
 import { logger } from '../logger.ts';
 import { deleteSearchIndex, prepareSearchIndex, type SearchBackend } from '../search-backend.ts';
+import { visibilityRules } from '../visibility.ts';
 import { AggregatesWriter } from './aggregates.ts';
 import { openCrate, ParentCache } from './crate.ts';
 import { type DeriveFacts, derive } from './derive.ts';
@@ -121,7 +122,7 @@ async function indexCrate(
   if (crate.rootId !== crateId) {
     throw new Error(`The crate's root id, ${crate.rootId}, isn't the id of the OCFL object holding it, ${crateId}`);
   }
-  const derivation = derive(crate, { parentCrates, heldFiles, ...licences });
+  const derivation = derive(crate, { parentCrates, heldFiles, visibilityRules, ...licences });
   for (const { msg, ...warning } of derivation.warnings) {
     log.warn({ crateId, ...warning }, msg);
   }
