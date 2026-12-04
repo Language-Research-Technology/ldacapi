@@ -47,7 +47,7 @@ services:
 
   oni:
     <<: *hardening
-    image: ghcr.io/crate-works/oni:4
+    image: ghcr.io/crate-works/oni:5
     volumes:
       - ./oni/configuration.json:/configuration.json:ro
     read_only: true

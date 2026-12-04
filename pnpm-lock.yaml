@@ -220,8 +220,8 @@ importers:
         specifier: ^7.10.1
         version: 7.10.1(prisma@7.10.1(@types/node@26.6.11)(@types/react@19.3.3)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2)
       arocapi:
-        specifier: 5.0.0
-        version: 5.0.0(@fastify/swagger@9.9.5)(@ocfl/ocfl-fs@1.0.1)(@opensearch-project/opensearch@3.10.0)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@26.6.11)(@types/react@19.3.3)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2))(fastify@5.12.8)(openapi-types@12.1.3)
+        specifier: 5.1.0
+        version: 5.1.0(@fastify/swagger@9.9.5)(@ocfl/ocfl-fs@1.0.1)(@opensearch-project/opensearch@3.10.0)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@26.6.11)(@types/react@19.3.3)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2))(fastify@5.12.8)(openapi-types@12.1.3)
       eta:
         specifier: ^4.6.1
         version: 4.6.1
@@ -1571,8 +1571,8 @@ packages:
     resolution: {integrity: sha512-h8QG03KSAympQnbZe0k5h/mnQCCkoKO9rVQ0L+F99+NNTV4vm18Lq70WwIKE0aLN3mM1EUf42l960bl6Dd0jOw==}
     engines: {node: '>=22'}
 
-  arocapi@5.0.0:
-    resolution: {integrity: sha512-/ivnRA6d+epJtbBHcLUqg5I5siEHkjLBTYf8Ri2CicbOERdS+B2v9mUuRORKtBa/RmVoWn15nYdBOr9W/XpwPg==}
+  arocapi@5.1.0:
+    resolution: {integrity: sha512-20drBTCk74ESkkvR7clLOppWNuyYm7LIiESuBBHG69qDYIx61/HLdeHlZNQHF8bH36e5eFtaPqxcSkUdrF5wBw==}
     engines: {node: '>=22.18'}
     peerDependencies:
       '@aws-sdk/client-s3': ^3
@@ -4186,7 +4186,7 @@ snapshots:
 
   argue-cli@3.2.1: {}
 
-  arocapi@5.0.0(@fastify/swagger@9.9.5)(@ocfl/ocfl-fs@1.0.1)(@opensearch-project/opensearch@3.10.0)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@26.6.11)(@types/react@19.3.3)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2))(fastify@5.12.8)(openapi-types@12.1.3):
+  arocapi@5.1.0(@fastify/swagger@9.9.5)(@ocfl/ocfl-fs@1.0.1)(@opensearch-project/opensearch@3.10.0)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@26.6.11)(@types/react@19.3.3)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2))(fastify@5.12.8)(openapi-types@12.1.3):
     dependencies:
       '@fastify/sensible': 6.0.8
       '@prisma/client': 7.10.1(prisma@7.10.1(@types/node@26.6.11)(@types/react@19.3.3)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2)

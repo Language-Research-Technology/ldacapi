@@ -8,7 +8,7 @@ lockfile:
   includeResolutionSettings: true
 
 minimumReleaseAgeExclude:
-  - arocapi@5.0.0
+  - arocapi@5.1.0
 
 allowBuilds:
   # Downloads the Prisma schema engine binaries that migrate and generate use.
